@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0d0d0e">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JECOM Jobs">
+<title>JECOM Jobs</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg:#0d0d0e; --bg2:#141416; --surface:#18181b; --surface2:#222226; --line:#2a2a2f; --line2:#38383f;
+    --ink:#fafafa; --ink2:#d6d6db; --muted:#9b9ba4;
+    --accent:#ff5a5f; --accent2:#ff8a80; --navy:#7b93ff;
+    --blue:#3b82f6; --violet:#8b5cf6; --green:#22c55e; --orange:#f97316; --red:#ef4444; --gray:#3f3f46; --amber:#fbbf24;
+    --b-blue:#2563eb; --b-violet:#7c3aed; --b-green:#16a34a; --b-orange:#ea580c; --b-red:#dc2626; --b-gray:#2e2e33; --b-accent:#e5484d;
+    --radius:16px; --ease:cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background:var(--bg); }
+  body { margin:0; font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); font-size:16px;
+         background:var(--bg); min-height:100vh; -webkit-font-smoothing:antialiased; }
+
+  /* ---------- header ---------- */
+  header { position:sticky; top:0; z-index:5; padding:12px 16px; display:flex; align-items:center; gap:12px;
+           background:rgba(13,13,14,.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
+  .brand { width:38px; height:38px; border-radius:11px; background:#fff; display:grid; place-items:center; overflow:hidden; flex:none;
+           box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  .brand img { width:100%; height:100%; object-fit:contain; }
+  .brand.txt { color:#1f2a6b; font-weight:800; font-size:18px; }
+  .hd { flex:1; min-width:0; }
+  header h1 { font-size:16px; margin:0; font-weight:700; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header .sub { font-size:12px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hbtn { background:var(--surface2); color:var(--ink2); border:1px solid var(--line2); border-radius:12px; padding:9px 13px; font-size:14px; font-weight:600;
+          transition:transform .15s var(--ease), background .2s; }
+  .hbtn:active { transform:scale(.94); background:var(--line2); }
+
+  main { padding:16px; max-width:720px; margin:0 auto; padding-bottom:70px; }
+  .hidden { display:none !important; }
+
+  /* ---------- cards ---------- */
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+          padding:16px; margin-bottom:12px; box-shadow:none; }
+  .job { position:relative; cursor:pointer; padding-left:20px; transition:transform .18s var(--ease), border-color .2s, box-shadow .2s; }
+  .job::before { content:""; position:absolute; left:0; top:14px; bottom:14px; width:4px; border-radius:0 4px 4px 0; background:var(--sc, var(--gray)); }
+  .job:active { transform:scale(.985); border-color:var(--line2); }
+  .row { display:flex; align-items:center; gap:8px; }
+  .between { justify-content:space-between; }
+  .muted { color:var(--muted); font-size:14px; }
+  .small { font-size:13px; }
+  .title { font-weight:700; font-size:17px; margin:6px 0 4px; color:var(--ink); letter-spacing:.005em; }
+  .meta { color:var(--ink2); font-size:14px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; letter-spacing:.02em;
+          background:var(--surface2); color:var(--ink); border:1px solid var(--line2); white-space:nowrap; }
+  .chip::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--sc, var(--muted)); box-shadow:0 0 0 3px color-mix(in srgb, var(--sc, #888) 25%, transparent); }
+  .chip.plain::before { display:none; }
+  h2.sec { font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin:22px 4px 10px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  h2.sec .n { background:var(--surface2); border:1px solid var(--line2); color:var(--ink2); border-radius:999px; padding:1px 8px; font-size:11px; letter-spacing:0; }
+  .tag { display:inline-block; margin-top:8px; color:var(--amber); background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.3);
+         font-weight:700; font-size:12px; padding:3px 9px; border-radius:8px; }
+
+  /* ---------- segment overview (list) ---------- */
+  .ov { padding:16px 16px 14px; }
+  .ov .big { font-size:28px; font-weight:800; letter-spacing:-.01em; }
+  .seg { display:flex; gap:4px; height:10px; margin:14px 0 12px; }
+  .seg span { flex:var(--f); border-radius:6px; background:var(--c); transform-origin:left; animation:grow .7s var(--ease) both; animation-delay:var(--d); }
+  .seg span.zero { flex:0 0 0; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:12.5px; color:var(--ink2); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:3px; background:var(--c); margin-right:6px; vertical-align:-1px; }
+  @keyframes grow { from { transform:scaleX(0); opacity:.3; } to { transform:scaleX(1); opacity:1; } }
+
+  /* ---------- progress stepper (detail) ---------- */
+  .steps { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:16px; }
+  .step .b { height:6px; border-radius:6px; background:var(--line2); overflow:hidden; position:relative; }
+  .step .b::after { content:""; position:absolute; inset:0; background:var(--c, var(--green)); transform:scaleX(0); transform-origin:left;
+                    transition:transform .6s var(--ease); transition-delay:var(--d); }
+  .step.on .b::after { transform:scaleX(1); }
+  .step .l { font-size:11px; color:var(--muted); margin-top:7px; font-weight:600; letter-spacing:.02em; }
+  .step.on .l { color:var(--ink2); }
+
+  /* ---------- buttons (matte) ---------- */
+  .btn { position:relative; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; border-radius:14px; padding:16px 14px;
+         font-size:15.5px; font-weight:700; letter-spacing:.01em; color:#fff; text-shadow:none; margin:8px 0; background:var(--bc, var(--gray));
+         box-shadow:none;
+         transition:transform .14s var(--ease), filter .2s, box-shadow .2s; overflow:hidden; }
+  .btn:active { transform:translateY(1px) scale(.975); filter:brightness(.92); }
+  .btn:disabled { opacity:.45; filter:saturate(.6); }
+  .b-blue { --bc:var(--b-blue); } .b-violet { --bc:var(--b-violet); } .b-green { --bc:var(--b-green); }
+  .b-orange { --bc:var(--b-orange); } .b-red { --bc:var(--b-red); } .b-gray { --bc:var(--b-gray); } .b-accent { --bc:var(--b-accent); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid2 .btn { margin:0; }
+  .stack > .btn { margin:10px 0; }
+
+  .link { display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-right:8px; color:var(--ink); text-decoration:none; font-weight:600; font-size:14px;
+          background:var(--surface2); border:1px solid var(--line2); padding:8px 12px; border-radius:11px; transition:transform .14s var(--ease); }
+  .link:active { transform:scale(.96); }
+  .kv { padding:10px 0; border-bottom:1px solid var(--line); }
+  .kv:last-child { border-bottom:0; }
+  .kv .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; font-weight:700; margin-bottom:4px; }
+  .kv .v { white-space:pre-line; color:var(--ink); line-height:1.45; }
+
+  input[type=password], input[type=tel], textarea { width:100%; font-size:20px; padding:15px; border:1px solid var(--line2); border-radius:14px;
+         background:var(--bg2); color:var(--ink); outline:none; transition:border-color .2s, box-shadow .2s; }
+  input:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(255,90,95,.2); }
+  textarea { font-size:16px; min-height:110px; font-family:inherit; }
+  .pin { text-align:center; letter-spacing:.5em; font-weight:700; }
+
+  /* ---------- login ---------- */
+  .login { margin-top:6vh; text-align:center; padding:28px 22px 24px; }
+  .login .logo { width:180px; max-width:70%; margin:0 auto 18px; background:#fff; border-radius:20px; padding:14px 18px;
+                 box-shadow:0 18px 40px rgba(0,0,0,.45); animation:float 6s ease-in-out infinite; }
+  .login .logo img { width:100%; display:block; }
+  .login h3 { margin:6px 0 4px; font-size:20px; }
+  @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-5px); } }
+
+  /* ---------- uploads ---------- */
+  .uphead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .uphead b { font-size:15px; }
+  .upload { border:1.5px dashed var(--line2); border-radius:14px; padding:10px; margin:12px 0 6px; transition:border-color .2s; }
+  .upload:active { border-color:var(--accent); }
+  .upload label { display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; border-radius:11px; background:var(--surface2);
+                  color:var(--ink); font-weight:700; transition:transform .14s var(--ease); }
+  .upload label:active { transform:scale(.98); }
+  .upload input { display:none; }
+  .bar { height:6px; background:var(--line2); border-radius:99px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; width:0; border-radius:99px; background:var(--accent); transition:width .3s var(--ease); }
+  .file { font-size:13px; padding:9px 0; border-bottom:1px solid var(--line); color:var(--ink2); word-break:break-word; }
+  .file:last-child { border-bottom:0; }
+  .upsum { display:flex; gap:6px; margin-top:4px; }
+  .upsum div { flex:1; text-align:center; background:var(--bg2); border:1px solid var(--line); border-radius:12px; padding:10px 4px; }
+  .upsum b { display:block; font-size:20px; }
+  .upsum span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; font-weight:700; }
+
+  /* ---------- history timeline ---------- */
+  .log { position:relative; padding:4px 0 14px 22px; }
+  .log::before { content:""; position:absolute; left:6px; top:10px; bottom:-4px; width:2px; background:var(--line2); }
+  .log:last-child::before { display:none; }
+  .log::after { content:""; position:absolute; left:1px; top:6px; width:12px; height:12px; border-radius:50%; background:var(--sc, var(--muted)); border:2px solid var(--surface); }
+  .log b { font-size:14px; }
+
+  /* ---------- toast / modal / misc ---------- */
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222226; color:#fff; padding:13px 18px; border-radius:14px; font-size:15px;
+           z-index:50; max-width:90%; border:1px solid var(--line2); box-shadow:0 16px 40px rgba(0,0,0,.5); animation:toastIn .35s var(--ease) both; }
+  .toast.err { background:#3a1d20; border-color:#6b2a2f; color:#ffd7d9; }
+  @keyframes toastIn { from { opacity:0; transform:translate(-50%, 16px); } to { opacity:1; transform:translate(-50%, 0); } }
+  .modal { position:fixed; inset:0; background:rgba(5,6,8,.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:flex-end; z-index:40;
+           animation:fade .25s ease both; }
+  .sheet { background:var(--surface); border:1px solid var(--line2); border-bottom:0; width:100%; border-radius:24px 24px 0 0; padding:10px 18px 22px; max-width:720px;
+           margin:0 auto; animation:sheetUp .38s var(--ease) both; box-shadow:0 -20px 50px rgba(0,0,0,.5); }
+  .sheet .grab { width:44px; height:5px; border-radius:9px; background:var(--line2); margin:4px auto 14px; }
+  @keyframes sheetUp { from { transform:translateY(100%); } to { transform:translateY(0); } }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  .empty { text-align:center; color:var(--muted); padding:40px 10px; }
+
+  /* entry motion */
+  .rise { animation:rise .5s var(--ease) both; animation-delay:var(--d, 0ms); }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+
+  /* skeleton loader */
+  #loading .sk { height:96px; border-radius:var(--radius); margin-bottom:12px; border:1px solid var(--line);
+                 background:linear-gradient(100deg, var(--surface) 30%, #202024 50%, var(--surface) 70%); background-size:300% 100%;
+                 animation:shimmer 1.3s linear infinite; }
+  @keyframes shimmer { from { background-position:100% 0; } to { background-position:0 0; } }
+
+  .hbtn.busy { animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .quiet .rise { animation:none; }
+  .ph { color:var(--muted); font-size:13px; padding:6px 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  /* ---- installable app extras ---- */
+  header { padding-top:calc(12px + env(safe-area-inset-top)); }
+  main { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  #netBar { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:9px 14px calc(9px + env(safe-area-inset-bottom));
+            font-size:13px; font-weight:600; text-align:center; background:#2a1f05; color:var(--amber); border-top:1px solid #4a3708; }
+  body.net main { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  body.net .toast { bottom:calc(60px + env(safe-area-inset-bottom)); }
+  .toast { bottom:calc(24px + env(safe-area-inset-bottom)); }
+  .install { display:flex; gap:12px; align-items:center; margin:0 0 14px; padding:14px; border-radius:var(--radius);
+             background:var(--surface); border:1px solid var(--line2); }
+  .install img { width:44px; height:44px; border-radius:12px; flex:none; }
+  .install .tx { flex:1; font-size:14px; color:var(--ink2); line-height:1.35; }
+  .install .tx b { color:var(--ink); display:block; font-size:15px; }
+  .install .btn { width:auto; padding:10px 14px; margin:0; font-size:14px; }
+  .install .x { background:none; border:0; color:var(--muted); font-size:20px; padding:4px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="hbtn hidden" onclick="showList()">‹ Back</button>
+  <div class="brand" id="brand"><img src="icons/logo.png" alt=""></div>
+  <div class="hd"><h1 id="hdr">JECOM (SINGAPORE) PTE LTD</h1><div class="sub" id="sub">Installer app</div></div>
+  <button id="refreshBtn" class="hbtn hidden" onclick="refresh()" aria-label="Refresh">↻</button>
+  <button id="logoutBtn" class="hbtn hidden" onclick="logout()">Log out</button>
+</header>
+
+<div id="netBar" class="hidden"></div>
+<main>
+  <div id="installCard" class="install hidden">
+    <img src="icons/icon-192.png" alt="">
+    <div class="tx" id="installTx"></div>
+    <button class="btn b-accent hidden" id="installBtn" onclick="doInstall()">Install</button>
+    <button class="x" onclick="hideInstall()" aria-label="Close">×</button>
+  </div>
+  <!-- LOGIN -->
+  <section id="vLogin" class="hidden">
+    <div class="card login rise">
+      <div class="logo"><img src="icons/logo.png" alt="JECOM"></div>
+      <h3>Installer login</h3>
+      <p class="muted" style="margin:0 0 18px">Enter your PIN to see your jobs</p>
+      <input id="pin" class="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" onkeydown="if(event.key==='Enter')login()">
+      <button class="btn b-accent" id="loginBtn" onclick="login()" style="margin-top:14px">Log in</button>
+    </div>
+  </section>
+
+  <!-- LIST -->
+  <section id="vList" class="hidden"><div id="list"></div></section>
+
+  <!-- DETAIL -->
+  <section id="vDetail" class="hidden"><div id="detail"></div></section>
+
+  <div id="loading"><div class="sk"></div><div class="sk" style="opacity:.7"></div><div class="sk" style="opacity:.4"></div></div>
+</main>
+
+<div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="title" id="mTitle"></div>
+    <p class="muted" id="mText"></p>
+    <textarea id="mNote" placeholder=""></textarea>
+    <div class="grid2" style="margin-top:14px">
+      <button class="btn b-gray" onclick="closeModal()">Cancel</button>
+      <button class="btn b-green" id="mOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, details:{}, viewId:null };
+var KEY = 'installer_token_v1', HOME = 'installer_home_v1';
+var COLORS = {
+  'Pending Schedule':'var(--amber)', 'Scheduled':'var(--navy)', 'On The Way':'var(--blue)', 'Arrived':'var(--violet)',
+  'To Be Continued':'var(--orange)', 'Unable to Complete':'var(--red)', 'Completed':'var(--green)', 'Cancelled':'var(--gray)', 'Superseded':'var(--gray)'
+};
+
+function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function sc(st) { return COLORS[st] || 'var(--muted)'; }
+function chip(st) { return '<span class="chip" style="--sc:' + sc(st) + '">' + esc(st) + '</span>'; }
+
+function run(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  var url = (window.APP_CONFIG || {}).API_URL;
+  if (!url) return Promise.reject(new Error('App not configured (API_URL missing).'));
+  if (navigator.onLine === false) { var off = new Error('No internet connection.'); off.offline = true; return Promise.reject(off); }
+  return fetch(url, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+                      body: JSON.stringify({ fn:fn, args:args }) })
+    .catch(function () { var e = new Error('No internet connection.'); e.offline = true; throw e; })
+    .then(function (r) {
+      if (!r.ok) throw new Error('Server error (' + r.status + '). Please try again.');
+      return r.json();
+    })
+    .then(function (d) {
+      if (d && d.ok) return d.result;
+      var msg = (d && d.error) || 'Unknown error';
+      if (msg.indexOf('SESSION_EXPIRED') > -1) { logout(true); msg = 'Session expired. Please log in again.'; }
+      throw new Error(msg);
+    });
+}
+
+function toast(msg, err) {
+  Array.prototype.forEach.call(document.querySelectorAll('.toast'), function (o) { o.remove(); });
+  var t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, err ? 5000 : 2500);
+}
+
+function show(view) {
+  ['vLogin', 'vList', 'vDetail'].forEach(function (v) { $(v).classList.toggle('hidden', v !== view); });
+  $('loading').classList.add('hidden');
+  $('backBtn').classList.toggle('hidden', view !== 'vDetail');
+  $('brand').classList.toggle('hidden', view === 'vDetail');
+  $('logoutBtn').classList.toggle('hidden', view !== 'vList');
+  $('refreshBtn').classList.toggle('hidden', view === 'vLogin');
+  window.scrollTo(0, 0);
+}
+function loading(on) { $('loading').classList.toggle('hidden', !on); }
+function setHeader(title, sub) { $('hdr').textContent = title; $('sub').textContent = sub || ''; }
+
+// ---------- auth ----------
+var COMPANY = $('hdr').textContent;
+function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, at:Date.now() })); }
+function readHome() { try { var c = JSON.parse(load(HOME) || 'null'); return c && c.jobs ? c : null; } catch (e) { return null; } }
+function busy(on) { $('refreshBtn').classList.toggle('busy', !!on); }
+
+function start() {
+  var t = load(KEY);
+  if (!t) { show('vLogin'); return; }
+  S.token = t;
+  var c = readHome();
+  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; showList(true); }   // instant: last known list
+  else { setHeader('Loading…', COMPANY); show('vList'); loading(true); }
+  loadHome();
+}
+
+// one server call: session + config + jobs
+function loadHome() {
+  busy(true);
+  return run('apiHome', S.token).then(function (r) {
+    S.name = r.name; S.config = r.config; S.jobs = r.jobs; saveHome();
+    if (!$('vList').classList.contains('hidden')) { setHeader('Hi, ' + S.name, COMPANY); renderList(true); }
+  }).catch(function (e) { if (S.token && !e.offline) toast(e.message, true); })
+    .finally(function () { busy(false); loading(false); });
+}
+
+function login() {
+  var pin = $('pin').value.trim();
+  if (!pin) return;
+  $('loginBtn').disabled = true;
+  $('loginBtn').textContent = 'Checking…';
+  run('apiLogin', pin).then(function (r) {
+    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; store(KEY, r.token); saveHome();
+    $('pin').value = '';
+    showList(true);
+  }).catch(function (e) { toast(e.message, true); })
+    .finally(function () { $('loginBtn').disabled = false; $('loginBtn').textContent = 'Log in'; });
+}
+
+function logout(expired) {
+  if (S.uploading && !expired && !confirm('An upload is still running. Log out anyway?')) return;
+  S.token = null; S.jobs = []; S.details = {}; store(KEY, null); store(HOME, null);
+  setHeader(COMPANY, 'Installer app');
+  show('vLogin');
+  if (expired === true) toast('Please log in again.');
+}
+
+// ---------- list ----------
+function showList(noFetch) {
+  S.viewId = null;
+  setHeader('Hi, ' + S.name, COMPANY);
+  show('vList');
+  renderList();
+  if (!noFetch) loadHome();
+}
+
+var GROUPS = [['overdue', 'Overdue', 'var(--red)'], ['today', 'Today', 'var(--accent)'], ['upcoming', 'Upcoming', 'var(--navy)'],
+              ['nodate', 'Date not set', 'var(--gray)'], ['done', 'Completed · 7 days', 'var(--green)']];
+
+function renderList(quiet) {
+  $('list').classList.toggle('quiet', !!quiet);
+  var counts = {}, total = S.jobs.length, open = 0;
+  GROUPS.forEach(function (g) { counts[g[0]] = S.jobs.filter(function (j) { return j.group === g[0]; }).length; });
+  open = total - (counts.done || 0);
+  var h = '';
+  if (total) {
+    h += '<div class="card ov rise"><div class="row between"><div><div class="muted small">Open jobs</div><div class="big">' + open + '</div></div>' +
+      '<div style="text-align:right"><div class="muted small">Today</div><div class="big" style="color:var(--accent2)">' + (counts.today || 0) + '</div></div></div>' +
+      '<div class="seg">' + GROUPS.map(function (g, i) {
+        var n = counts[g[0]] || 0;
+        return '<span class="' + (n ? '' : 'zero') + '" style="--f:' + n + ';--c:' + g[2] + ';--d:' + (i * 90) + 'ms"></span>';
+      }).join('') + '</div>' +
+      '<div class="legend">' + GROUPS.filter(function (g) { return counts[g[0]]; }).map(function (g) {
+        return '<span><i style="--c:' + g[2] + '"></i>' + g[1] + ' · ' + counts[g[0]] + '</span>';
+      }).join('') + '</div></div>';
+  }
+  var k = 0;
+  GROUPS.forEach(function (g) {
+    var list = S.jobs.filter(function (j) { return j.group === g[0]; });
+    if (!list.length) return;
+    h += '<h2 class="sec">' + g[1] + ' <span class="n">' + list.length + '</span></h2>';
+    list.forEach(function (j) {
+      h += '<div class="card job rise" style="--sc:' + sc(j.status) + ';--d:' + Math.min(k++ * 60, 600) + 'ms" onclick="openJob(\'' + esc(j.id) + '\')">' +
+        '<div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.type) + '</span>' + chip(j.status) + '</div>' +
+        '<div class="title">' + esc(j.customer) + '</div>' +
+        '<div class="meta">' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '') + '</div>' +
+        (j.address ? '<div class="small muted" style="margin-top:6px">📍 ' + esc(String(j.address).split('\n')[0]) + '</div>' : '') +
+        (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') +
+        '</div>';
+    });
+  });
+  $('list').innerHTML = h || '<div class="empty rise">No jobs assigned to you yet.<br>Tap ↻ to refresh.</div>';
+}
+
+function refresh() { flushOutbox(); if (!$('vDetail').classList.contains('hidden') && S.job) openJob(S.job.id, true); else loadHome(); }
+
+// ---------- detail ----------
+function openJob(id, keepScroll) {
+  var y = window.scrollY;
+  S.viewId = id;
+  show('vDetail');
+  setHeader(id, 'Job details');
+  var base = S.details[id] || S.jobs.filter(function (x) { return x.id === id; })[0];
+  if (base) { S.job = base; renderJob(!!keepScroll); if (keepScroll) window.scrollTo(0, y); }   // instant from list data
+  else { $('detail').innerHTML = ''; loading(true); }
+  busy(true);
+  run('apiGetJob', S.token, id).then(function (j) {
+    S.details[id] = j;
+    if (S.viewId !== id) return;
+    var y2 = window.scrollY;
+    S.job = j; renderJob(true); window.scrollTo(0, y2);
+  }).catch(function (e) { if (!e.offline || !base) toast(e.message, true); if (!base) showList(); })
+    .finally(function () { busy(false); loading(false); });
+}
+
+function stepper(st) {
+  var steps = ['Scheduled', 'On the way', 'Arrived', 'Completed'];
+  var idx = { 'Pending Schedule':0, 'Scheduled':1, 'On The Way':2, 'Arrived':3, 'To Be Continued':3, 'Unable to Complete':3, 'Completed':4 }[st] || 0;
+  var warn = st === 'To Be Continued' ? 'var(--orange)' : (st === 'Unable to Complete' ? 'var(--red)' : '');
+  return '<div class="steps">' + steps.map(function (s, i) {
+    var on = i < idx;
+    var c = (warn && i === idx - 1) ? warn : 'var(--green)';
+    return '<div class="step' + (on ? ' on' : '') + '" style="--c:' + c + ';--d:' + (i * 120 + 150) + 'ms"><div class="b"></div><div class="l">' + s + '</div></div>';
+  }).join('') + '</div>';
+}
+
+function renderJob(quiet) {
+  $('detail').classList.toggle('quiet', !!quiet);
+  var j = S.job, c = j.counts || {};
+  var closed = j.status === 'Completed';
+  var phoneDigits = String(j.phone || '').replace(/[^\d+]/g, '');
+  var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(j.address || '').replace(/\n/g, ', '));
+  var kv = function (k, v) { return v ? '<div class="kv"><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>' : ''; };
+  var d = 0, nd = function () { d += 70; return 'style="--d:' + d + 'ms"'; };
+  var h = '';
+  h += '<div class="card rise" ' + nd() + '><div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.quoteNo || '') + '</span>' + chip(j.status) + '</div>' +
+    '<div class="title" style="font-size:20px">' + esc(j.customer) + '</div>' +
+    '<div class="muted">' + esc(j.type) + (j.projectRef ? ' · ' + esc(j.projectRef) : '') + '</div>' +
+    '<div style="margin-top:10px;font-weight:700;color:var(--ink)">📅 ' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '') + '</div>' +
+    (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') + stepper(j.status) + '</div>';
+
+  h += '<div class="card rise" ' + nd() + '>' +
+    (j.address ? '<div class="kv"><div class="k">Site address</div><div class="v">' + esc(j.address) + '</div><a class="link" target="_blank" href="' + maps + '">🗺 Open in Maps</a></div>' : '') +
+    (j.contact || j.phone ? '<div class="kv"><div class="k">Site contact</div><div class="v">' + esc(j.contact || '') + '</div>' +
+      (phoneDigits ? '<a class="link" target="_top" href="tel:' + esc(phoneDigits) + '">📞 Call ' + esc(j.phone) + '</a>' : '') + '</div>' : '') +
+    kv('Work / items', j.items) + kv('Locations', j.locations) + kv('Notes from office', j.notes) + kv('Team', j.installers) + '</div>';
+
+  if (!closed) {
+    h += '<h2 class="sec">Update status</h2><div class="card rise" ' + nd() + '>' +
+      '<div class="grid2"><button class="btn b-blue" onclick="setStatus(\'On The Way\')">🚐 On The Way</button>' +
+      '<button class="btn b-violet" onclick="setStatus(\'Arrived\')">📍 Arrived</button></div>' +
+      '<div class="stack"><button class="btn b-green" onclick="setStatus(\'Completed\')">✓ Completed</button></div>' +
+      '<div class="grid2"><button class="btn b-orange" onclick="setStatus(\'To Be Continued\')">⏸ To Be Continued</button>' +
+      '<button class="btn b-red" onclick="setStatus(\'Unable to Complete\')">⛔ Unable to Complete</button></div>' +
+      (S.config && S.config.afterRequired ? '<p class="muted small" style="margin:12px 2px 0">Upload at least one <b style="color:var(--ink)">After</b> photo before tapping Completed.</p>' : '') +
+      '</div>';
+  }
+
+  var cats = [['Before', '📷 Before installation'], ['After', '📷 After installation'], ['Signed DO', '✍️ Signed delivery order']];
+  h += '<h2 class="sec">Photos & videos</h2>' +
+    '<div class="upsum rise" ' + nd() + '>' + cats.map(function (cat) {
+      return '<div><b>' + (c[cat[0]] || 0) + '</b><span>' + (cat[0] === 'Signed DO' ? 'DO' : cat[0]) + '</span></div>';
+    }).join('') + '</div><div style="height:12px"></div>';
+  cats.forEach(function (cat) {
+    var accept = cat[0] === 'Signed DO' ? 'image/*,application/pdf' : 'image/*,video/*';
+    var fid = 'f_' + cat[0].replace(' ', '');
+    h += '<div class="card rise" ' + nd() + '><div class="uphead"><b>' + cat[1] + '</b><span class="chip plain">' + (c[cat[0]] || 0) + ' uploaded</span></div>' +
+      '<div class="upload"><label for="' + fid + '">＋ Take photo / choose files</label>' +
+      '<input id="' + fid + '" type="file" accept="' + accept + '" multiple onchange="pickFiles(this,\'' + cat[0] + '\')"></div>' +
+      '<div id="q_' + fid + '"></div>' +
+      (j.files ? j.files.filter(function (f) { return f.category === cat[0]; }).map(function (f) {
+        return '<div class="file">✓ ' + esc(f.name) + '</div>';
+      }).join('') : ((c[cat[0]] || 0) ? '<div class="ph">Loading file list…</div>' : '')) + '</div>';
+  });
+  h += '<p class="muted small" style="margin:4px 4px 0">Max ' + ((S.config && S.config.maxMb) || 100) + ' MB per file. Record videos in 720p to upload faster.</p>';
+
+  if (!j.log) h += '<h2 class="sec">History</h2><div class="card"><div class="ph">Loading history…</div></div>';
+  if (j.log && j.log.length) {
+    h += '<h2 class="sec">History</h2><div class="card rise" ' + nd() + '>' + j.log.map(function (l) {
+      return '<div class="log" style="--sc:' + sc(l.status) + '"><b>' + esc(l.status) + '</b> <span class="muted small">' + esc(l.at) + ' · ' + esc(l.by) + '</span>' +
+        (l.note ? '<div class="small" style="white-space:pre-line;color:var(--ink2);margin-top:3px">' + esc(l.note) + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  $('detail').innerHTML = h;
+}
+
+// ---------- status ----------
+function setStatus(st) {
+  var j = S.job;
+  if (S.uploading) { toast('Please wait until uploads finish.', true); return; }
+  if (st === 'Completed' && S.config && S.config.afterRequired && !((j.counts || {})['After'])) {
+    toast('Please upload at least one After photo first.', true); return;
+  }
+  var needReason = (st === 'To Be Continued' || st === 'Unable to Complete');
+  var text = {
+    'On The Way': 'Let the office know you are heading to ' + j.customer + '.',
+    'Arrived': 'Confirm you have arrived at site.',
+    'Completed': 'Add any notes about the work done (optional). The office and customer will be notified.',
+    'To Be Continued': 'What is left to do, and why? (required)',
+    'Unable to Complete': 'Why could the job not be completed? (required)'
+  }[st];
+  openModal(st, text, needReason ? 'Reason…' : (st === 'Completed' ? 'Work notes (optional)…' : 'Note (optional)…'), function (note) {
+    if (needReason && !note.trim()) { toast('Please enter a reason.', true); return false; }
+    loading(true);
+    sendStatus(j, st, note).then(function (updated) {
+      S.job = updated; S.details[updated.id] = updated; renderJob(true); toast(updated.pendingSync ? 'No internet. Saved on phone, will send automatically.' : st + ' ✓');
+      S.jobs.forEach(function (x) { if (x.id === updated.id) { x.status = updated.status; x.counts = updated.counts; } }); saveHome();
+      if (st === 'Completed' || st === 'To Be Continued' || st === 'Unable to Complete') {
+        run('apiProcessQueue', S.token).catch(function () {}); // reports & emails in the background
+      }
+    }).catch(function (e) { toast(e.message, true); }).finally(function () { loading(false); });
+    return true;
+  });
+}
+
+function openModal(title, text, placeholder, onOk) {
+  $('mTitle').textContent = title; $('mText').textContent = text;
+  $('mNote').value = ''; $('mNote').placeholder = placeholder;
+  $('modal').classList.remove('hidden');
+  $('mOk').onclick = function () { if (onOk($('mNote').value) !== false) closeModal(); };
+}
+function closeModal() { $('modal').classList.add('hidden'); }
+
+// ---------- uploads (chunked, resumable to Google Drive) ----------
+function pickFiles(input, category) {
+  var files = Array.prototype.slice.call(input.files || []);
+  if (files.length && navigator.onLine === false) { input.value = ''; toast('No internet. Connect to upload photos and videos.', true); return; }
+  input.value = '';
+  var qid = 'q_' + input.id;
+  var maxMb = (S.config && S.config.maxMb) || 100;
+  files.reduce(function (p, f) {
+    return p.then(function () {
+      if (f.size > maxMb * 1048576) { toast(f.name + ' is larger than ' + maxMb + ' MB.', true); return; }
+      return uploadOne(f, category, qid);
+    });
+  }, Promise.resolve()).then(function () { if (files.length) openJob(S.job.id, true); });
+}
+
+function readB64(blob) {
+  return new Promise(function (res, rej) {
+    var r = new FileReader();
+    r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+    r.onerror = function () { rej(new Error('Could not read file')); };
+    r.readAsDataURL(blob);
+  });
+}
+
+function uploadOne(file, category, qid) {
+  var row = document.createElement('div');
+  row.className = 'file';
+  row.innerHTML = '<span>⏳ </span>' + esc(file.name) + ' <span class="muted">(' + (file.size / 1048576).toFixed(1) + ' MB)</span><div class="bar"><div></div></div>';
+  $(qid) && $(qid).appendChild(row);
+  var bar = row.querySelector('.bar > div');
+  S.uploading++;
+  var jobId = S.job.id;
+  return run('apiStartUpload', S.token, jobId, category, file.name, file.type || 'application/octet-stream', file.size)
+    .then(function (st) {
+      var size = st.chunkSize, offset = 0;
+      function next() {
+        if (offset >= file.size) return Promise.resolve();
+        var end = Math.min(offset + size, file.size);
+        return readB64(file.slice(offset, end)).then(function (b64) {
+          return retry(function () { return run('apiUploadChunk', S.token, st.uploadId, b64, offset); }, 3);
+        }).then(function () {
+          offset = end;
+          bar.style.width = Math.round(offset / file.size * 100) + '%';
+          return next();
+        });
+      }
+      return next();
+    })
+    .then(function () { row.firstChild.textContent = '✅ '; })
+    .catch(function (e) { row.firstChild.textContent = '❌ '; toast(file.name + ': ' + e.message, true); })
+    .finally(function () { S.uploading--; });
+}
+
+function retry(fn, n) {
+  return fn().catch(function (e) {
+    if (n <= 1 || /expired|not allowed|larger/i.test(e.message)) throw e;
+    return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return retry(fn, n - 1); });
+  });
+}
+
+window.addEventListener('beforeunload', function (e) { if (S.uploading) { e.preventDefault(); e.returnValue = ''; } });
+// ---------- offline outbox (status updates made without internet) ----------
+var OUTBOX = 'installer_outbox_v1';
+function outbox() { try { return JSON.parse(load(OUTBOX) || '[]'); } catch (e) { return []; } }
+function saveOutbox(a) { store(OUTBOX, a.length ? JSON.stringify(a) : null); netBar(); }
+function stamp(d) { return d.toLocaleString('en-SG', { day:'2-digit', month:'short', hour:'numeric', minute:'2-digit' }); }
+
+function sendStatus(j, st, note) {
+  return run('apiSetStatus', S.token, j.id, st, note).catch(function (e) {
+    if (!e.offline) throw e;
+    var now = new Date();
+    var q = outbox(); q.push({ id:j.id, st:st, note:note || '', at:now.getTime() }); saveOutbox(q);
+    var copy = JSON.parse(JSON.stringify(j));
+    copy.status = st; copy.pendingSync = true;
+    copy.lastUpdate = st + ' - ' + S.name + ' - ' + stamp(now) + ' (waiting to send)';
+    return copy;
+  });
+}
+
+var flushing = false;
+function flushOutbox() {
+  if (flushing || !S.token || navigator.onLine === false) return Promise.resolve();
+  var q = outbox(); if (!q.length) return Promise.resolve();
+  flushing = true;
+  var sent = 0;
+  function nextItem() {
+    var q2 = outbox(); if (!q2.length) return Promise.resolve();
+    var it = q2[0];
+    var note = (it.note ? it.note + '\n' : '') + '[Done offline at ' + stamp(new Date(it.at)) + ']';
+    return run('apiSetStatus', S.token, it.id, it.st, note).then(function (updated) {
+      sent++; S.details[updated.id] = updated;
+      saveOutbox(outbox().slice(1));
+      if (it.st === 'Completed' || it.st === 'To Be Continued' || it.st === 'Unable to Complete') run('apiProcessQueue', S.token).catch(function () {});
+      return nextItem();
+    }, function (e) {
+      if (e.offline) throw e;                       // still offline: keep the queue
+      saveOutbox(outbox().slice(1));                // rejected by the server: drop it and tell the installer
+      toast(it.id + ' (' + it.st + '): ' + e.message, true);
+      return nextItem();
+    });
+  }
+  return nextItem().then(function () {
+    if (sent) { toast(sent + ' saved update' + (sent > 1 ? 's' : '') + ' sent ✓'); loadHome(); }
+  }).catch(function () {}).finally(function () { flushing = false; netBar(); });
+}
+
+function netBar() {
+  var n = outbox().length, b = $('netBar');
+  if (navigator.onLine === false) {
+    b.className = ''; b.textContent = 'Offline · showing saved jobs' + (n ? ' · ' + n + ' update' + (n > 1 ? 's' : '') + ' waiting' : '');
+  } else if (n) {
+    b.className = ''; b.textContent = n + ' update' + (n > 1 ? 's' : '') + ' waiting to send…';
+  } else { b.className = 'hidden'; }
+  document.body.classList.toggle('net', b.className !== 'hidden');
+}
+window.addEventListener('online', function () { netBar(); flushOutbox(); });
+window.addEventListener('offline', netBar);
+
+// ---------- install prompt ----------
+var deferredInstall = null;
+var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function hideInstall() { $('installCard').classList.add('hidden'); store('install_hide', String(Date.now())); }
+function showInstall(text, button) {
+  var hid = Number(load('install_hide') || 0);
+  if (standalone || Date.now() - hid < 3 * 86400000) return;
+  $('installTx').innerHTML = text; $('installBtn').classList.toggle('hidden', !button);
+  $('installCard').classList.remove('hidden');
+}
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault(); deferredInstall = e;
+  showInstall('<b>Install JECOM Jobs</b>Add the app to your home screen.', true);
+});
+function doInstall() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.finally(function () { deferredInstall = null; $('installCard').classList.add('hidden'); });
+}
+window.addEventListener('appinstalled', function () { $('installCard').classList.add('hidden'); toast('App installed ✓'); });
+if (isIOS && !standalone) {
+  showInstall('<b>Install JECOM Jobs</b>Tap <b style="display:inline">Share ⎋</b> then <b style="display:inline">Add to Home Screen</b>.', false);
+}
+
+// ---------- service worker (offline + updates) ----------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      reg.addEventListener('updatefound', function () {
+        var w = reg.installing;
+        w && w.addEventListener('statechange', function () {
+          if (w.state === 'installed' && navigator.serviceWorker.controller && !S.uploading) toast('App updated. Reopen to use the new version.');
+        });
+      });
+    }).catch(function () {});
+  });
+}
+
+var _start = start;
+start = function () { _start(); netBar(); flushOutbox(); };
+start();
+</script>
+</body>
+</html>
