@@ -172,6 +172,18 @@
   @keyframes spin { to { transform:rotate(360deg); } }
   .quiet .rise { animation:none; }
   .ph { color:var(--muted); font-size:13px; padding:6px 0; }
+  .remark.office { border-left:4px solid var(--amber); background:#1d1a10; }
+  .remark .rk { font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--amber); margin-bottom:6px; }
+  .remark .rv { white-space:pre-line; color:var(--ink); font-size:16px; line-height:1.45; }
+  .remlist { margin-bottom:10px; }
+  .rem { padding:9px 0; border-bottom:1px solid var(--line); white-space:pre-line; color:var(--ink); }
+  .rem:last-child { border-bottom:0; }
+  .rem.internal div { color:var(--muted); }
+  .chk { display:flex; align-items:center; gap:8px; margin-top:10px; color:var(--ink2); font-size:14px; }
+  .chk input { width:20px; height:20px; accent-color:var(--accent); }
+  input.email { width:100%; font-size:16px; padding:13px; border:1px solid var(--line2); border-radius:12px; background:var(--bg2); color:var(--ink); }
+  #remarkTxt { width:100%; min-height:84px; background:var(--bg2); color:var(--ink); border:1px solid var(--line2); border-radius:12px;
+               padding:12px; font:inherit; font-size:15px; resize:vertical; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
   /* ---- installable app extras ---- */
   header { padding-top:calc(12px + env(safe-area-inset-top)); }
@@ -437,11 +449,16 @@ function renderJob(quiet) {
     '<div style="margin-top:10px;font-weight:700;color:var(--ink)">📅 ' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '') + '</div>' +
     (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') + stepper(j.status) + '</div>';
 
+  if (j.notes) {
+    h += '<div class="card remark office rise" ' + nd() + '><div class="rk">📝 Remarks from office / sales</div>' +
+      '<div class="rv">' + esc(j.notes) + '</div></div>';
+  }
+
   h += '<div class="card rise" ' + nd() + '>' +
     (j.address ? '<div class="kv"><div class="k">Site address</div><div class="v">' + esc(j.address) + '</div><a class="link" target="_blank" href="' + maps + '">🗺 Open in Maps</a></div>' : '') +
     (j.contact || j.phone ? '<div class="kv"><div class="k">Site contact</div><div class="v">' + esc(j.contact || '') + '</div>' +
       (phoneDigits ? '<a class="link" target="_top" href="tel:' + esc(phoneDigits) + '">📞 Call ' + esc(j.phone) + '</a>' : '') + '</div>' : '') +
-    kv('Work / items', j.items) + kv('Locations', j.locations) + kv('Notes from office', j.notes) + kv('Team', j.installers) + '</div>';
+    kv('Work / items', j.items) + kv('Locations', j.locations) + kv('Team', j.installers) + '</div>';
 
   if (!closed) {
     h += '<h2 class="sec">Update status</h2><div class="card rise" ' + nd() + '>' +
@@ -452,6 +469,28 @@ function renderJob(quiet) {
       '<button class="btn b-red" onclick="setStatus(\'Unable to Complete\')">⛔ Unable to Complete</button></div>' +
       (S.config && S.config.afterRequired ? '<p class="muted small" style="margin:12px 2px 0">Upload at least one <b style="color:var(--ink)">After</b> photo before tapping Completed.</p>' : '') +
       '</div>';
+  }
+
+  var canRemark = j.status !== 'Cancelled' && j.status !== 'Superseded';
+  if (canRemark || j.techRemarks) {
+    h += '<h2 class="sec">Technician remarks</h2><div class="card rise" ' + nd() + '>' +
+      (j.techRemarks ? '<div class="remlist">' + String(j.techRemarks).split('\n').map(function (l) {
+        var m = l.match(/^\[(.*?)\]\s*(.*)$/);
+        var txt = m ? m[2] : l, internal = txt.indexOf('🔒') === 0;
+        return '<div class="rem' + (internal ? ' internal' : '') + '">' + (m ? '<span class="muted small">' + esc(m[1]) + (internal ? ' · internal' : '') + '</span>' : '') +
+          '<div>' + esc(txt) + '</div></div>';
+      }).join('') + '</div>' : '<p class="muted small" style="margin:0 0 10px">No remarks yet.</p>') +
+      (canRemark ? '<textarea id="remarkTxt" placeholder="Work done, parts used, issues found… (printed on the customer service report)"></textarea>' +
+        '<label class="chk"><input type="checkbox" id="remarkInternal"> 🔒 Internal only – not shown to the customer</label>' +
+        '<button class="btn b-accent" id="remarkBtn" style="margin-top:10px" onclick="addRemark()">💬 Save remark</button>' : '') +
+      '</div>';
+  }
+
+  if (['Arrived', 'To Be Continued', 'Unable to Complete', 'Completed'].indexOf(j.status) !== -1) {
+    h += '<h2 class="sec">Customer service report</h2><div class="card rise" ' + nd() + '>' +
+      '<p class="muted small" style="margin:0 0 10px">Emails a PDF report with the job details, your remarks and photos to the customer.</p>' +
+      '<input id="repEmail" class="email" type="email" inputmode="email" placeholder="Customer email" value="' + esc(j.customerEmail || '') + '">' +
+      '<button class="btn b-blue" id="repBtn" style="margin-top:10px" onclick="sendReport()">📄 Email service report to customer</button></div>';
   }
 
   var cats = [['Before', '📷 Before installation'], ['After', '📷 After installation'], ['Signed DO', '✍️ Signed delivery order']];
@@ -508,6 +547,41 @@ function setStatus(st) {
       }
     }).catch(function (e) { toast(e.message, true); }).finally(function () { loading(false); });
     return true;
+  });
+}
+
+function sendRemark(j, text, internal) {
+  return run('apiAddRemark', S.token, j.id, text, '', internal).catch(function (e) {
+    if (!e.offline) throw e;
+    var now = new Date();
+    var q = outbox(); q.push({ kind:'remark', id:j.id, note:text, internal:!!internal, at:now.getTime(), op:opId() }); saveOutbox(q);
+    var copy = JSON.parse(JSON.stringify(j)); copy.pendingSync = true;
+    copy.techRemarks = (copy.techRemarks ? copy.techRemarks + '\n' : '') + '[' + stamp(now) + ' · ' + S.name + ' · waiting to send] ' + (internal ? '🔒 ' : '') + text;
+    return copy;
+  });
+}
+
+function sendReport() {
+  var j = S.job, email = ($('repEmail').value || '').trim();
+  if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) { toast('Please enter a valid customer email.', true); return; }
+  $('repBtn').disabled = true; $('repBtn').textContent = 'Sending…';
+  run('apiSendReport', S.token, j.id, email).then(function (r) {
+    toast('Report is being emailed to ' + r.to + ' ✓'); j.customerEmail = r.to;
+    run('apiProcessQueue', S.token).then(function () { if (S.job && S.job.id === j.id) openJob(j.id, true); }).catch(function () {});
+  }).catch(function (e) { toast(e.message, true); })
+    .finally(function () { if ($('repBtn')) { $('repBtn').disabled = false; $('repBtn').textContent = '📄 Email service report to customer'; } });
+}
+
+function addRemark() {
+  var j = S.job, text = ($('remarkTxt').value || '').trim(), internal = !!($('remarkInternal') && $('remarkInternal').checked);
+  if (!text) { toast('Please type a remark.', true); return; }
+  $('remarkBtn').disabled = true; $('remarkBtn').textContent = 'Saving…';
+  sendRemark(j, text, internal).then(function (updated) {
+    S.job = updated; S.details[updated.id] = updated; renderJob(true);
+    toast(updated.pendingSync ? 'No internet. Remark saved on phone, will send automatically.' : 'Remark saved ✓');
+    if (!updated.pendingSync) run('apiProcessQueue', S.token).catch(function () {});
+  }).catch(function (e) {
+    toast(e.message, true); if ($('remarkBtn')) { $('remarkBtn').disabled = false; $('remarkBtn').textContent = '💬 Save remark'; }
   });
 }
 
@@ -584,13 +658,14 @@ window.addEventListener('beforeunload', function (e) { if (S.uploading) { e.prev
 var OUTBOX = 'installer_outbox_v1';
 function outbox() { try { return JSON.parse(load(OUTBOX) || '[]'); } catch (e) { return []; } }
 function saveOutbox(a) { store(OUTBOX, a.length ? JSON.stringify(a) : null); netBar(); }
+function opId() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
 function stamp(d) { return d.toLocaleString('en-SG', { day:'2-digit', month:'short', hour:'numeric', minute:'2-digit' }); }
 
 function sendStatus(j, st, note) {
   return run('apiSetStatus', S.token, j.id, st, note).catch(function (e) {
     if (!e.offline) throw e;
     var now = new Date();
-    var q = outbox(); q.push({ id:j.id, st:st, note:note || '', at:now.getTime() }); saveOutbox(q);
+    var q = outbox(); q.push({ id:j.id, st:st, note:note || '', at:now.getTime(), op:opId() }); saveOutbox(q);
     var copy = JSON.parse(JSON.stringify(j));
     copy.status = st; copy.pendingSync = true;
     copy.lastUpdate = st + ' - ' + S.name + ' - ' + stamp(now) + ' (waiting to send)';
@@ -607,16 +682,18 @@ function flushOutbox() {
   function nextItem() {
     var q2 = outbox(); if (!q2.length) return Promise.resolve();
     var it = q2[0];
-    var note = (it.note ? it.note + '\n' : '') + '[Done offline at ' + stamp(new Date(it.at)) + ']';
-    return run('apiSetStatus', S.token, it.id, it.st, note).then(function (updated) {
+    var note = it.kind === 'remark' ? it.note + ' [written offline at ' + stamp(new Date(it.at)) + ']'
+                                    : (it.note ? it.note + '\n' : '') + '[Done offline at ' + stamp(new Date(it.at)) + ']';
+    var call = it.kind === 'remark' ? run('apiAddRemark', S.token, it.id, note, it.op, !!it.internal) : run('apiSetStatus', S.token, it.id, it.st, note, it.op);
+    return call.then(function (updated) {
       sent++; S.details[updated.id] = updated;
       saveOutbox(outbox().slice(1));
-      if (it.st === 'Completed' || it.st === 'To Be Continued' || it.st === 'Unable to Complete') run('apiProcessQueue', S.token).catch(function () {});
+      if (it.kind === 'remark' || it.st === 'Completed' || it.st === 'To Be Continued' || it.st === 'Unable to Complete') run('apiProcessQueue', S.token).catch(function () {});
       return nextItem();
     }, function (e) {
       if (e.offline) throw e;                       // still offline: keep the queue
       saveOutbox(outbox().slice(1));                // rejected by the server: drop it and tell the installer
-      toast(it.id + ' (' + it.st + '): ' + e.message, true);
+      toast(it.id + ' (' + (it.kind === 'remark' ? 'remark' : it.st) + '): ' + e.message, true);
       return nextItem();
     });
   }
