@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="JECOM Jobs">
 <title>JECOM Jobs</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -581,21 +583,20 @@ function setStatus(st) {
 }
 
 function sendRemark(j, text, internal) {
-  return run('apiAddRemark', S.token, j.id, text, '', internal).catch(function (e) {
-    if (!e.offline) throw e;
-    var now = new Date();
-    var q = outbox(); q.push({ kind:'remark', id:j.id, note:text, internal:!!internal, at:now.getTime(), op:opId() }); saveOutbox(q);
-    var copy = JSON.parse(JSON.stringify(j)); copy.pendingSync = true;
-    copy.techRemarks = (copy.techRemarks ? copy.techRemarks + '\n' : '') + '[' + stamp(now) + ' · ' + S.name + ' · waiting to send] ' + (internal ? '🔒 ' : '') + text;
-    return copy;
-  });
+  // INSTANT: saved on the phone first, sent in the background (offline-safe, sent once)
+  var now = new Date(), live = navigator.onLine !== false;
+  var q = outbox(); q.push({ kind:'remark', id:j.id, note:text, internal:!!internal, at:now.getTime(), op:opId(), live:live }); saveOutbox(q);
+  var copy = JSON.parse(JSON.stringify(j)); copy.pendingSync = !live;
+  copy.techRemarks = (copy.techRemarks ? copy.techRemarks + '\n' : '') + '[' + stamp(now) + ' · ' + S.name + (live ? ' · sending…' : ' · waiting to send') + '] ' + (internal ? '🔒 ' : '') + text;
+  setTimeout(flushOutbox, 0);
+  return Promise.resolve(copy);
 }
 
 function sendReport() {
   var j = S.job, email = ($('repEmail').value || '').trim();
   if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) { toast('Please enter a valid customer email.', true); return; }
   $('repBtn').disabled = true; $('repBtn').textContent = 'Sending…';
-  run('apiSendReport', S.token, j.id, email).then(function (r) {
+  flushOutbox().then(function () { return run('apiSendReport', S.token, j.id, email); }).then(function (r) {
     toast('Report is being emailed to ' + r.to + ' ✓'); j.customerEmail = r.to;
     run('apiProcessQueue', S.token).then(function () { if (S.job && S.job.id === j.id) openJob(j.id, true); }).catch(function () {});
   }).catch(function (e) { toast(e.message, true); })
@@ -691,8 +692,18 @@ function saveOutbox(a) { store(OUTBOX, a.length ? JSON.stringify(a) : null); net
 function opId() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
 function stamp(d) { return d.toLocaleString('en-SG', { day:'2-digit', month:'short', hour:'numeric', minute:'2-digit' }); }
 
+var INSTANT = { 'On The Way': 1, 'Arrived': 1 };
 function sendStatus(j, st, note) {
-  return run('apiSetStatus', S.token, j.id, st, note).catch(function (e) {
+  if (INSTANT[st]) {   // INSTANT: confirm on the phone now, send in the background (order kept, sent once)
+    var now0 = new Date(), live = navigator.onLine !== false;
+    var q0 = outbox(); q0.push({ id:j.id, st:st, note:note || '', at:now0.getTime(), op:opId(), live:live }); saveOutbox(q0);
+    var c0 = JSON.parse(JSON.stringify(j)); c0.status = st; c0.pendingSync = !live;
+    c0.lastUpdate = st + ' - ' + S.name + ' - ' + stamp(now0);
+    setTimeout(flushOutbox, 0);
+    return Promise.resolve(c0);
+  }
+  // other statuses wait for the server, after any earlier queued updates (keeps the order right)
+  return flushOutbox().then(function () { return run('apiSetStatus', S.token, j.id, st, note); }).catch(function (e) {
     if (!e.offline) throw e;
     var now = new Date();
     var q = outbox(); q.push({ id:j.id, st:st, note:note || '', at:now.getTime(), op:opId() }); saveOutbox(q);
@@ -703,20 +714,24 @@ function sendStatus(j, st, note) {
   });
 }
 
-var flushing = false;
+var flushing = false, FLUSH_P = null;
 function flushOutbox() {
-  if (flushing || !S.token || navigator.onLine === false) return Promise.resolve();
+  if (flushing) return FLUSH_P;
+  if (!S.token || navigator.onLine === false) return Promise.resolve();
   var q = outbox(); if (!q.length) return Promise.resolve();
   flushing = true;
   var sent = 0;
   function nextItem() {
     var q2 = outbox(); if (!q2.length) return Promise.resolve();
     var it = q2[0];
-    var note = it.kind === 'remark' ? it.note + ' [written offline at ' + stamp(new Date(it.at)) + ']'
+    var note = it.live ? it.note
+             : it.kind === 'remark' ? it.note + ' [written offline at ' + stamp(new Date(it.at)) + ']'
                                     : (it.note ? it.note + '\n' : '') + '[Done offline at ' + stamp(new Date(it.at)) + ']';
     var call = it.kind === 'remark' ? run('apiAddRemark', S.token, it.id, note, it.op, !!it.internal) : run('apiSetStatus', S.token, it.id, it.st, note, it.op);
     return call.then(function (updated) {
-      sent++; S.details[updated.id] = updated;
+      if (!it.live) sent++;
+      S.details[updated.id] = updated;
+      if (S.job && S.job.id === updated.id && !$('vDetail').classList.contains('hidden') && !(($('remarkTxt') || {}).value)) { S.job = updated; renderJob(true); }
       saveOutbox(outbox().slice(1));
       if (it.kind === 'remark' || it.st === 'Completed' || it.st === 'To Be Continued' || it.st === 'Unable to Complete') run('apiProcessQueue', S.token).catch(function () {});
       return nextItem();
@@ -724,16 +739,19 @@ function flushOutbox() {
       if (e.offline) throw e;                       // still offline: keep the queue
       saveOutbox(outbox().slice(1));                // rejected by the server: drop it and tell the installer
       toast(it.id + ' (' + (it.kind === 'remark' ? 'remark' : it.st) + '): ' + e.message, true);
+      if (it.live) { delete S.details[it.id]; loadHome(); }
       return nextItem();
     });
   }
-  return nextItem().then(function () {
+  FLUSH_P = nextItem().then(function () {
     if (sent) { toast(sent + ' saved update' + (sent > 1 ? 's' : '') + ' sent ✓'); loadHome(); }
   }).catch(function () {}).finally(function () { flushing = false; netBar(); });
+  return FLUSH_P;
 }
 
 function netBar() {
-  var n = outbox().length, b = $('netBar');
+  var all = outbox(), b = $('netBar');
+  var n = navigator.onLine === false ? all.length : all.filter(function (x) { return !x.live; }).length;
   if (navigator.onLine === false) {
     b.className = ''; b.textContent = 'Offline · showing saved jobs' + (n ? ' · ' + n + ' update' + (n > 1 ? 's' : '') + ' waiting' : '');
   } else if (n) {
