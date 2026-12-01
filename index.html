@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#0d0d0e">
+<meta name="theme-color" content="#13B5EA">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -185,11 +185,41 @@
   #remarkTxt { width:100%; min-height:84px; background:var(--bg2); color:var(--ink); border:1px solid var(--line2); border-radius:12px;
                padding:12px; font:inherit; font-size:15px; resize:vertical; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+  /* ===== THEME: Soft Sky (light blue, sunlight readable) ===== */
+:root{--bg:#EEF6FC;--bg2:#E3F0FA;--surface:#FFFFFF;--surface2:#F4F9FD;--line:#D9E8F3;--line2:#BCD5E8;--ink:#13293D;--ink2:#36506A;--muted:#647D93;
+--accent:#13B5EA;--accent2:#0E9CCB;--navy:#0B4F8A;--blue:#1E88E5;--violet:#7E57C2;--green:#26A65B;--orange:#F08C1A;--red:#E0453A;--gray:#9AA8B5;--amber:#B7791F;
+--b-blue:#1E88E5;--b-violet:#7E57C2;--b-green:#26A65B;--b-orange:#F08C1A;--b-red:#E0453A;--b-gray:#E6F0F7;--b-accent:#13B5EA;--radius:18px;}
+
+input, textarea, select { background:#fff !important; color:var(--ink) !important; border-color:var(--line2) !important; }
+input:focus, textarea:focus { border-color:var(--accent) !important; box-shadow:0 0 0 3px rgba(19,120,200,.18) !important; }
+.tag { color:#8A5A00; background:#FFF4D6; border-color:#F5D58A; }
+.login .logo { box-shadow:0 8px 24px rgba(16,40,64,.12); animation:none; }
+.toast { background:#1C2B39; border-color:#1C2B39; box-shadow:0 10px 30px rgba(16,40,64,.25); }
+.toast.err { background:#FDECEA; border-color:#F5C2BD; color:#A1261C; }
+.modal { background:rgba(28,43,57,.35); }
+.remark.office { background:#FFF8E6; border-left-color:#F2B233; color:#5B4300; }
+.skel { background:linear-gradient(100deg, var(--surface) 30%, #EEF2F6 50%, var(--surface) 70%) !important; background-size:300% 100% !important; }
+html, body { background:var(--bg); } body { color:var(--ink); }
+.brand { box-shadow:none; border-radius:8px; }
+
+header{background:linear-gradient(90deg,#13B5EA,#3FC6F0);border-bottom:none;box-shadow:0 4px 14px rgba(19,181,234,.25);}
+header h1{color:#fff;} header .sub{color:rgba(255,255,255,.9);}
+.hbtn{background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;}
+.card{box-shadow:0 4px 16px rgba(19,120,180,.10);border-color:#E3EFF8;}
+
+/* sunlight readability */
+:root{--ink:#0E1A26;--ink2:#22313F;--muted:#45566A;}
+body{font-size:17px;}
+.card{border-width:1.5px;}
+.muted,.sub,small,label{color:var(--muted);}
+b,strong,h2,h3{color:var(--ink);}
+
   /* ---- installable app extras ---- */
   header { padding-top:calc(12px + env(safe-area-inset-top)); }
   main { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
   #netBar { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:9px 14px calc(9px + env(safe-area-inset-bottom));
-            font-size:13px; font-weight:600; text-align:center; background:#2a1f05; color:var(--amber); border-top:1px solid #4a3708; }
+            font-size:13px; font-weight:600; text-align:center; background:#FFF4D6; color:#7A5200; border-top:1px solid #F5D58A; }
   body.net main { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
   body.net .toast { bottom:calc(60px + env(safe-area-inset-bottom)); }
   .toast { bottom:calc(24px + env(safe-area-inset-bottom)); }
