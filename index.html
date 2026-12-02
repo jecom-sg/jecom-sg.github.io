@@ -188,6 +188,29 @@
                padding:12px; font:inherit; font-size:15px; resize:vertical; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 
+  /* ---- reports ---- */
+  body.wide main { max-width:1180px; }
+  .rbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:4px 0 12px; }
+  .rbar select { flex:1; min-width:170px; padding:11px 12px; border-radius:10px; border:1.5px solid var(--line2); background:var(--surface); color:var(--ink); font:inherit; font-weight:600; }
+  .rsum { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .rsum div { background:var(--surface); border:1.5px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+  .rsum b { display:block; font-size:22px; color:var(--ink); } .rsum span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .rcard { padding:14px; }
+  .rcard .top { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--muted); }
+  .rcard .cust { font-weight:700; font-size:16px; color:var(--ink); margin:4px 0 2px; }
+  .rcard .kv { display:grid; grid-template-columns:96px 1fr; gap:3px 8px; font-size:13px; margin-top:8px; }
+  .rcard .kv span:nth-child(odd) { color:var(--muted); }
+  .pay { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:700; border:1.5px solid var(--line2); background:#fff; color:var(--ink2); }
+  .pay.paid { background:#B5E6A2; border-color:#8FD07A; color:#14532D; }
+  .rtable { display:none; width:100%; border-collapse:collapse; font-size:13px; background:var(--surface); border-radius:10px; overflow:hidden; }
+  .rtable th { background:var(--navy); color:#fff; text-align:left; padding:9px 8px; font-size:12px; position:sticky; top:0; }
+  .rtable td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; color:var(--ink); }
+  .rtable tr:nth-child(even) td { background:var(--surface2); }
+  .rtable td.pd { background:#B5E6A2 !important; color:#14532D; font-weight:700; }
+  .rtable .desc { white-space:pre-line; max-width:240px; }
+  @media (min-width:900px) { .rtable { display:table; } .rcards { display:none; } }
+  #reportBtn { font-size:16px; }
+
   /* ===== THEME: Xero-like (light-blue top bar, sunlight readable) ===== */
 :root{--bg:#F3F5F7;--bg2:#ECEFF2;--surface:#FFFFFF;--surface2:#F7F9FA;--line:#E3E8EC;--line2:#CDD5DC;--ink:#1F2D3A;--ink2:#40505F;--muted:#6E7C89;
 --accent:#0078C8;--accent2:#0066AA;--navy:#0B3D66;--blue:#0078C8;--violet:#6E56CF;--green:#1E8E3E;--orange:#E07B00;--red:#D93025;--gray:#9AA6B2;--amber:#B7791F;
@@ -239,6 +262,7 @@ b,strong,h2,h3{color:var(--ink);}
   <button id="backBtn" class="hbtn hidden" onclick="showList()">‹ Back</button>
   <div class="brand" id="brand"><img src="icons/logo.png" alt=""></div>
   <div class="hd"><h1 id="hdr">JECOM (SINGAPORE) PTE LTD</h1><div class="sub" id="sub">Installer app</div></div>
+  <button id="reportBtn" class="hbtn hidden" onclick="openReport()" aria-label="Reports">📊</button>
   <button id="refreshBtn" class="hbtn hidden" onclick="refresh()" aria-label="Refresh">↻</button>
   <button id="logoutBtn" class="hbtn hidden" onclick="logout()">Log out</button>
 </header>
@@ -268,6 +292,9 @@ b,strong,h2,h3{color:var(--ink);}
   <!-- DETAIL -->
   <section id="vDetail" class="hidden"><div id="detail"></div></section>
 
+  <!-- REPORTS (Admin / In-house only) -->
+  <section id="vReport" class="hidden"><div id="report"></div></section>
+
   <div id="loading"><div class="sk"></div><div class="sk" style="opacity:.7"></div><div class="sk" style="opacity:.4"></div></div>
 </main>
 
@@ -285,7 +312,7 @@ b,strong,h2,h3{color:var(--ink);}
 </div>
 
 <script>
-var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, details:{}, viewId:null };
+var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, details:{}, viewId:null, reports:false, rep:null, repPeriod:'' };
 var KEY = 'installer_token_v1', HOME = 'installer_home_v1';
 var COLORS = {
   'Pending Schedule':'var(--amber)', 'Scheduled':'var(--navy)', 'On The Way':'var(--blue)', 'Arrived':'var(--violet)',
@@ -329,10 +356,12 @@ function toast(msg, err) {
 }
 
 function show(view) {
-  ['vLogin', 'vList', 'vDetail'].forEach(function (v) { $(v).classList.toggle('hidden', v !== view); });
+  ['vLogin', 'vList', 'vDetail', 'vReport'].forEach(function (v) { $(v).classList.toggle('hidden', v !== view); });
   $('loading').classList.add('hidden');
-  $('backBtn').classList.toggle('hidden', view !== 'vDetail');
-  $('brand').classList.toggle('hidden', view === 'vDetail');
+  $('backBtn').classList.toggle('hidden', view !== 'vDetail' && view !== 'vReport');
+  $('brand').classList.toggle('hidden', view === 'vDetail' || view === 'vReport');
+  $('reportBtn').classList.toggle('hidden', !(view === 'vList' && S.reports));
+  document.body.classList.toggle('wide', view === 'vReport');
   $('logoutBtn').classList.toggle('hidden', view !== 'vList');
   $('refreshBtn').classList.toggle('hidden', view === 'vLogin');
   window.scrollTo(0, 0);
@@ -342,7 +371,7 @@ function setHeader(title, sub) { $('hdr').textContent = title; $('sub').textCont
 
 // ---------- auth ----------
 var COMPANY = $('hdr').textContent;
-function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, at:Date.now() })); }
+function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, reports:S.reports, at:Date.now() })); }
 function readHome() { try { var c = JSON.parse(load(HOME) || 'null'); return c && c.jobs ? c : null; } catch (e) { return null; } }
 function busy(on) { $('refreshBtn').classList.toggle('busy', !!on); }
 
@@ -351,7 +380,7 @@ function start() {
   if (!t) { show('vLogin'); return; }
   S.token = t;
   var c = readHome();
-  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; showList(true); }   // instant: last known list
+  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; S.reports = !!c.reports; showList(true); }   // instant: last known list
   else { setHeader('Loading…', COMPANY); show('vList'); loading(true); }
   loadHome();
 }
@@ -360,8 +389,8 @@ function start() {
 function loadHome() {
   busy(true);
   return run('apiHome', S.token).then(function (r) {
-    S.name = r.name; S.config = r.config; S.jobs = r.jobs; saveHome();
-    if (!$('vList').classList.contains('hidden')) { setHeader('Hi, ' + S.name, COMPANY); renderList(true); }
+    S.name = r.name; S.config = r.config; S.jobs = r.jobs; S.reports = !!r.reports; saveHome();
+    if (!$('vList').classList.contains('hidden')) { setHeader('Hi, ' + S.name, COMPANY); $('reportBtn').classList.toggle('hidden', !S.reports); renderList(true); }
   }).catch(function (e) { if (S.token && !e.offline) toast(e.message, true); })
     .finally(function () { busy(false); loading(false); });
 }
@@ -372,7 +401,7 @@ function login() {
   $('loginBtn').disabled = true;
   $('loginBtn').textContent = 'Checking…';
   run('apiLogin', pin).then(function (r) {
-    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; store(KEY, r.token); saveHome();
+    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; S.reports = !!r.reports; store(KEY, r.token); saveHome();
     $('pin').value = '';
     showList(true);
   }).catch(function (e) { toast(e.message, true); })
@@ -381,7 +410,7 @@ function login() {
 
 function logout(expired) {
   if (S.uploading && !expired && !confirm('An upload is still running. Log out anyway?')) return;
-  S.token = null; S.jobs = []; S.details = {}; store(KEY, null); store(HOME, null);
+  S.token = null; S.jobs = []; S.details = {}; S.reports = false; S.rep = null; store(KEY, null); store(HOME, null);
   setHeader(COMPANY, 'Installer app');
   show('vLogin');
   if (expired === true) toast('Please log in again.');
@@ -434,7 +463,62 @@ function renderList(quiet) {
   $('list').innerHTML = h || '<div class="empty rise">No jobs assigned to you yet.<br>Tap ↻ to refresh.</div>';
 }
 
-function refresh() { flushOutbox(); if (!$('vDetail').classList.contains('hidden') && S.job) openJob(S.job.id, true); else loadHome(); }
+function refresh() { flushOutbox(); if (!$('vReport').classList.contains('hidden')) loadReport(S.repPeriod); else if (!$('vDetail').classList.contains('hidden') && S.job) openJob(S.job.id, true); else loadHome(); }
+
+// ---------- reports (Admin / In-house only; the server checks the role too) ----------
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monLabel(ym) { var p = String(ym).split('-'); return p.length === 2 ? MON[Number(p[1]) - 1] + ' ' + p[0] : ym; }
+function openReport() {
+  if (!S.reports) return;
+  S.viewId = null;
+  setHeader('Reports', COMPANY);
+  show('vReport');
+  if (S.rep) renderReport(); else { $('report').innerHTML = ''; loading(true); }
+  loadReport(S.repPeriod);
+}
+function loadReport(period) {
+  busy(true);
+  return run('apiReport', S.token, period || '').then(function (r) {
+    S.rep = r; S.repPeriod = r.period;
+    if (!$('vReport').classList.contains('hidden')) renderReport();
+  }).catch(function (e) { toast(e.message, true); if (!S.rep) showList(true); })
+    .finally(function () { busy(false); loading(false); });
+}
+function renderReport() {
+  var r = S.rep, h = '';
+  var opts = [['onhand', 'On-hand jobs (all open)'], ['all', 'All jobs']].concat(r.months.map(function (m) { return [m, monLabel(m)]; }));
+  h += '<div class="rbar"><select onchange="loadReport(this.value)">' + opts.map(function (o) {
+    return '<option value="' + esc(o[0]) + '"' + (o[0] === r.period ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+  var m = r.summary;
+  h += '<div class="rsum"><div><b>' + m.jobs + '</b><span>Jobs</span></div><div><b>' + m.completed + '</b><span>Completed</span></div>' +
+    '<div><b style="color:#1E8E3E">' + m.paid + '</b><span>Paid</span></div><div><b style="color:var(--red)">' + m.outstanding + '</b><span>Outstanding</span></div></div>';
+  if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>'; return; }
+  var pay = function (x) { return '<span class="pay' + (x.paid ? ' paid' : '') + '">' + esc(x.terms || (x.paid ? 'Paid' : '—')) + (x.paid ? ' ✓' : '') + '</span>'; };
+  var done = function (x) { return x.completed ? (x.doSigned ? '✓ Completed · DO signed' : '✓ Completed · no DO') : x.status; };
+  h += '<div class="rcards">' + r.rows.map(function (x) {
+    return '<div class="card rcard"><div class="top"><span>#' + x.no + ' · ' + esc(x.id) + (x.quoteNo ? ' · ' + esc(x.quoteNo) : '') + '</span>' + chip(x.status) + '</div>' +
+      '<div class="cust">' + esc(x.customer) + '</div>' +
+      '<div class="small muted">' + esc(x.date ? x.date + ' (' + x.day + ')' : 'Date not set') + (x.time ? ' · ' + esc(x.time) : '') + '</div>' +
+      '<div class="kv">' +
+      (x.desc ? '<span>Description</span><span style="white-space:pre-line">' + esc(x.desc) + (x.qty ? ' (Qty ' + esc(x.qty) + ')' : '') + '</span>' : '') +
+      '<span>Site</span><span>' + esc(x.address || '—') + '</span>' +
+      '<span>Contact</span><span>' + esc(x.contact || '—') + (x.phone ? ' · ' + esc(x.phone) : '') + '</span>' +
+      '<span>Installer</span><span>' + esc(x.installers || '—') + '</span>' +
+      '<span>Invoice</span><span>' + esc(x.invoice || '—') + '</span>' +
+      '<span>Job</span><span>' + esc(done(x)) + '</span>' +
+      '<span>Payment</span><span>' + pay(x) + '</span>' +
+      '</div></div>';
+  }).join('') + '</div>';
+  h += '<table class="rtable"><thead><tr><th>No.</th><th>Description</th><th>Qty</th><th>Company</th><th>Site address</th><th>Contact</th><th>Contact no.</th>' +
+    '<th>Date</th><th>Time</th><th>Day</th><th>Invoice no.</th><th>Installer</th><th>Completed / DO</th><th>Payment term</th></tr></thead><tbody>' +
+    r.rows.map(function (x) {
+      return '<tr><td>' + x.no + '<div class="small muted">' + esc(x.id) + '</div></td><td class="desc">' + esc(x.desc) + '</td><td>' + esc(x.qty) + '</td>' +
+        '<td>' + esc(x.customer) + '</td><td>' + esc(x.address) + '</td><td>' + esc(x.contact) + '</td><td>' + esc(x.phone) + '</td>' +
+        '<td>' + esc(x.date) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.day) + '</td><td>' + esc(x.invoice) + '</td><td>' + esc(x.installers) + '</td>' +
+        '<td>' + esc(done(x)) + '</td><td class="' + (x.paid ? 'pd' : '') + '">' + esc(x.terms || '') + (x.paid ? ' ✓ Paid' : '') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  $('report').innerHTML = h;
+}
 
 // ---------- detail ----------
 function openJob(id, keepScroll) {
