@@ -484,6 +484,8 @@ function loadReport(period) {
   }).catch(function (e) { toast(e.message, true); if (!S.rep) showList(true); })
     .finally(function () { busy(false); loading(false); });
 }
+function money(n) { var v = Number(n) || 0; return v.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
 function renderReport() {
   var r = S.rep, h = '';
   var opts = [['onhand', 'On-hand jobs (all open)'], ['all', 'All jobs']].concat(r.months.map(function (m) { return [m, monLabel(m)]; }));
@@ -492,6 +494,7 @@ function renderReport() {
   var m = r.summary;
   h += '<div class="rsum"><div><b>' + m.jobs + '</b><span>Jobs</span></div><div><b>' + m.completed + '</b><span>Completed</span></div>' +
     '<div><b style="color:#1E8E3E">' + m.paid + '</b><span>Paid</span></div><div><b style="color:var(--red)">' + m.outstanding + '</b><span>Outstanding</span></div></div>';
+  if (m.invoiced) h += '<div class="small muted" style="margin:-4px 2px 10px">Invoiced: <b>' + money(m.invoiced) + '</b></div>';
   if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>'; return; }
   var pay = function (x) { return '<span class="pay' + (x.paid ? ' paid' : '') + '">' + esc(x.terms || (x.paid ? 'Paid' : '—')) + (x.paid ? ' ✓' : '') + '</span>'; };
   var done = function (x) { return x.completed ? (x.doSigned ? '✓ Completed · DO signed' : '✓ Completed · no DO') : x.status; };
@@ -504,17 +507,18 @@ function renderReport() {
       '<span>Site</span><span>' + esc(x.address || '—') + '</span>' +
       '<span>Contact</span><span>' + esc(x.contact || '—') + (x.phone ? ' · ' + esc(x.phone) : '') + '</span>' +
       '<span>Installer</span><span>' + esc(x.installers || '—') + '</span>' +
-      '<span>Invoice</span><span>' + esc(x.invoice || '—') + '</span>' +
+      '<span>Invoice</span><span>' + esc(x.invoice || '—') + (x.amount != null ? ' · ' + money(x.amount) : '') + '</span>' +
+      (x.saleType ? '<span>Type of sale</span><span>' + esc(x.saleType) + '</span>' : '') +
       '<span>Job</span><span>' + esc(done(x)) + '</span>' +
       '<span>Payment</span><span>' + pay(x) + '</span>' +
       '</div></div>';
   }).join('') + '</div>';
   h += '<table class="rtable"><thead><tr><th>No.</th><th>Description</th><th>Qty</th><th>Company</th><th>Site address</th><th>Contact</th><th>Contact no.</th>' +
-    '<th>Date</th><th>Time</th><th>Day</th><th>Invoice no.</th><th>Installer</th><th>Completed / DO</th><th>Payment term</th></tr></thead><tbody>' +
+    '<th>Date</th><th>Time</th><th>Day</th><th>Invoice no.</th><th>Amount</th><th>Type of sale</th><th>Installer</th><th>Completed / DO</th><th>Payment term</th></tr></thead><tbody>' +
     r.rows.map(function (x) {
       return '<tr><td>' + x.no + '<div class="small muted">' + esc(x.id) + '</div></td><td class="desc">' + esc(x.desc) + '</td><td>' + esc(x.qty) + '</td>' +
         '<td>' + esc(x.customer) + '</td><td>' + esc(x.address) + '</td><td>' + esc(x.contact) + '</td><td>' + esc(x.phone) + '</td>' +
-        '<td>' + esc(x.date) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.day) + '</td><td>' + esc(x.invoice) + '</td><td>' + esc(x.installers) + '</td>' +
+        '<td>' + esc(x.date) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.day) + '</td><td>' + esc(x.invoice) + '</td><td style="text-align:right">' + (x.amount != null ? money(x.amount) : '') + '</td><td>' + esc(x.saleType || '') + '</td><td>' + esc(x.installers) + '</td>' +
         '<td>' + esc(done(x)) + '</td><td class="' + (x.paid ? 'pd' : '') + '">' + esc(x.terms || '') + (x.paid ? ' ✓ Paid' : '') + '</td></tr>';
     }).join('') + '</tbody></table>';
   $('report').innerHTML = h;
