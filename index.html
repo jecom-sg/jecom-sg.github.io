@@ -194,6 +194,8 @@
   .rbar select { flex:1; min-width:170px; padding:11px 12px; border-radius:10px; border:1.5px solid var(--line2); background:var(--surface); color:var(--ink); font:inherit; font-weight:600; }
   .rsum { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
   .rsum div { background:var(--surface); border:1.5px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+  .tosch { display:flex; align-items:center; gap:10px; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-weight:700; cursor:pointer; }
+  .tosch b { font-size:22px; } .tosch .go { margin-left:auto; font-size:13px; text-decoration:underline; }
   .rsum b { display:block; font-size:22px; color:var(--ink); } .rsum span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
   .rcard { padding:14px; }
   .rcard .top { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--muted); }
@@ -375,7 +377,9 @@ function setHeader(title, sub) { $('hdr').textContent = title; $('sub').textCont
 
 // ---------- auth ----------
 var COMPANY = $('hdr').textContent;
-function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, reports:S.reports, at:Date.now() })); }
+function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, reports:S.reports, toSchedule:S.toSchedule || 0, at:Date.now() })); }
+function toSchBar(n) { return n > 0 ? '<div class="tosch rise" onclick="openToSchedule()">⚠ <b>' + n + '</b> job' + (n > 1 ? 's' : '') + ' waiting to be scheduled<span class="go">View</span></div>' : ''; }
+function openToSchedule() { S.repPeriod = 'pending'; S.rep = null; openReport(); }
 function readHome() { try { var c = JSON.parse(load(HOME) || 'null'); return c && c.jobs ? c : null; } catch (e) { return null; } }
 function busy(on) { $('refreshBtn').classList.toggle('busy', !!on); }
 
@@ -384,7 +388,7 @@ function start() {
   if (!t) { show('vLogin'); return; }
   S.token = t;
   var c = readHome();
-  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; S.reports = !!c.reports; showList(true); }   // instant: last known list
+  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; S.reports = !!c.reports; S.toSchedule = c.toSchedule || 0; showList(true); }   // instant: last known list
   else { setHeader('Loading…', COMPANY); show('vList'); loading(true); }
   loadHome();
 }
@@ -393,7 +397,7 @@ function start() {
 function loadHome() {
   busy(true);
   return run('apiHome', S.token).then(function (r) {
-    S.name = r.name; S.config = r.config; S.jobs = r.jobs; S.reports = !!r.reports; saveHome();
+    S.name = r.name; S.config = r.config; S.jobs = r.jobs; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; saveHome();
     if (!$('vList').classList.contains('hidden')) { setHeader('Hi, ' + S.name, COMPANY); $('reportBtn').classList.toggle('hidden', !S.reports); renderList(true); }
   }).catch(function (e) { if (S.token && !e.offline) toast(e.message, true); })
     .finally(function () { busy(false); loading(false); });
@@ -405,7 +409,7 @@ function login() {
   $('loginBtn').disabled = true;
   $('loginBtn').textContent = 'Checking…';
   run('apiLogin', pin).then(function (r) {
-    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; S.reports = !!r.reports; store(KEY, r.token); saveHome();
+    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; store(KEY, r.token); saveHome();
     $('pin').value = '';
     showList(true);
   }).catch(function (e) { toast(e.message, true); })
@@ -437,7 +441,7 @@ function renderList(quiet) {
   var counts = {}, total = S.jobs.length, open = 0;
   GROUPS.forEach(function (g) { counts[g[0]] = S.jobs.filter(function (j) { return j.group === g[0]; }).length; });
   open = total - (counts.done || 0);
-  var h = '';
+  var h = S.reports ? toSchBar(S.toSchedule || 0) : '';
   if (total) {
     h += '<div class="card ov rise"><div class="row between"><div><div class="muted small">Open jobs</div><div class="big">' + open + '</div></div>' +
       '<div style="text-align:right"><div class="muted small">Today</div><div class="big" style="color:var(--accent2)">' + (counts.today || 0) + '</div></div></div>' +
@@ -484,6 +488,7 @@ function loadReport(period) {
   busy(true);
   return run('apiReport', S.token, period || '').then(function (r) {
     S.rep = r; S.repPeriod = r.period;
+    if (r.summary && r.summary.toSchedule != null) S.toSchedule = r.summary.toSchedule;
     if (!$('vReport').classList.contains('hidden')) renderReport();
   }).catch(function (e) { toast(e.message, true); if (!S.rep) showList(true); })
     .finally(function () { busy(false); loading(false); });
@@ -492,13 +497,14 @@ function money(n) { var v = Number(n) || 0; return v.toLocaleString('en-SG', { m
 
 function renderReport() {
   var r = S.rep, h = '';
-  var opts = [['onhand', 'On-hand jobs (all open)'], ['all', 'All jobs']].concat(r.months.map(function (m) { return [m, monLabel(m)]; }));
+  var opts = [['onhand', 'On-hand jobs (all open)'], ['pending', 'To schedule (no date yet)'], ['all', 'All jobs']].concat(r.months.map(function (m) { return [m, monLabel(m)]; }));
   h += '<div class="rbar"><select onchange="loadReport(this.value)">' + opts.map(function (o) {
     return '<option value="' + esc(o[0]) + '"' + (o[0] === r.period ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
   var m = r.summary;
   h += '<div class="rsum"><div><b>' + m.jobs + '</b><span>Jobs</span></div><div><b>' + m.completed + '</b><span>Completed</span></div>' +
     '<div><b style="color:#1E8E3E">' + m.paid + '</b><span>Paid</span></div><div><b style="color:var(--red)">' + m.outstanding + '</b><span>Outstanding</span></div></div>';
   if (m.invoiced) h += '<div class="small muted" style="margin:-4px 2px 10px">Invoiced: <b>' + money(m.invoiced) + '</b></div>';
+  if (r.period !== 'pending') h += toSchBar(m.toSchedule || 0);
   if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>'; return; }
   var pay = function (x) { return '<span class="pay' + (x.paid ? ' paid' : '') + '">' + esc(x.terms || (x.paid ? 'Paid' : '—')) + (x.paid ? ' ✓' : '') + '</span>'; };
   var done = function (x) { return x.completed ? (x.doSigned ? '✓ Completed · DO signed' : '✓ Completed · no DO') : x.status; };
