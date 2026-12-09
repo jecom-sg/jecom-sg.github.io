@@ -207,6 +207,10 @@
   .rtable td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; color:var(--ink); }
   .rtable tr:nth-child(even) td { background:var(--surface2); }
   .rtable td.pd { background:#B5E6A2 !important; color:#14532D; font-weight:700; }
+  .rtable td.dok, span.dok { background:#B5E6A2 !important; color:#14532D; font-weight:700; }
+  .rtable td.dpend, span.dpend { background:#FEF3C7 !important; color:#92400E; font-weight:700; }
+  .rtable td.dsch, span.dsch { background:#E0E7FF !important; color:#3730A3; font-weight:700; }
+  span.dok, span.dpend, span.dsch { border-radius:6px; padding:1px 6px; }
   .rtable .desc { white-space:pre-line; max-width:240px; }
   @media (min-width:900px) { .rtable { display:table; } .rcards { display:none; } }
   #reportBtn { font-size:16px; }
@@ -498,6 +502,7 @@ function renderReport() {
   if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>'; return; }
   var pay = function (x) { return '<span class="pay' + (x.paid ? ' paid' : '') + '">' + esc(x.terms || (x.paid ? 'Paid' : '—')) + (x.paid ? ' ✓' : '') + '</span>'; };
   var done = function (x) { return x.completed ? (x.doSigned ? '✓ Completed · DO signed' : '✓ Completed · no DO') : x.status; };
+  var dcls = function (x) { return x.completed ? (x.doSigned ? 'dok' : '') : (x.status === 'Pending Schedule' ? 'dpend' : (x.status === 'Scheduled' ? 'dsch' : '')); };
   h += '<div class="rcards">' + r.rows.map(function (x) {
     return '<div class="card rcard"><div class="top"><span>#' + x.no + ' · ' + esc(x.id) + (x.quoteNo ? ' · ' + esc(x.quoteNo) : '') + '</span>' + chip(x.status) + '</div>' +
       '<div class="cust">' + esc(x.customer) + '</div>' +
@@ -509,7 +514,7 @@ function renderReport() {
       '<span>Installer</span><span>' + esc(x.installers || '—') + '</span>' +
       '<span>Invoice</span><span>' + esc(x.invoice || '—') + (x.amount != null ? ' · ' + money(x.amount) : '') + '</span>' +
       (x.saleType ? '<span>Type of sale</span><span>' + esc(x.saleType) + '</span>' : '') +
-      '<span>Job</span><span>' + esc(done(x)) + '</span>' +
+      '<span>Job</span><span><span class="' + dcls(x) + '">' + esc(done(x)) + '</span></span>' +
       '<span>Payment</span><span>' + pay(x) + '</span>' +
       '</div></div>';
   }).join('') + '</div>';
@@ -519,7 +524,7 @@ function renderReport() {
       return '<tr><td>' + x.no + '<div class="small muted">' + esc(x.id) + '</div></td><td class="desc">' + esc(x.desc) + '</td><td>' + esc(x.qty) + '</td>' +
         '<td>' + esc(x.customer) + '</td><td>' + esc(x.address) + '</td><td>' + esc(x.contact) + '</td><td>' + esc(x.phone) + '</td>' +
         '<td>' + esc(x.date) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.day) + '</td><td>' + esc(x.invoice) + '</td><td style="text-align:right">' + (x.amount != null ? money(x.amount) : '') + '</td><td>' + esc(x.saleType || '') + '</td><td>' + esc(x.installers) + '</td>' +
-        '<td>' + esc(done(x)) + '</td><td class="' + (x.paid ? 'pd' : '') + '">' + esc(x.terms || '') + (x.paid ? ' ✓ Paid' : '') + '</td></tr>';
+        '<td class="' + dcls(x) + '">' + esc(done(x)) + '</td><td class="' + (x.paid ? 'pd' : '') + '">' + esc(x.terms || '') + (x.paid ? ' ✓ Paid' : '') + '</td></tr>';
     }).join('') + '</tbody></table>';
   $('report').innerHTML = h;
 }
