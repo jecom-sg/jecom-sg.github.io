@@ -318,7 +318,7 @@ b,strong,h2,h3{color:var(--ink);}
 </div>
 
 <script>
-var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, details:{}, viewId:null, reports:false, rep:null, repPeriod:'' };
+var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, details:{}, viewId:null, reports:false, rep:null, repPeriod:'', role:'', lastRef:0 };
 var KEY = 'installer_token_v1', HOME = 'installer_home_v1';
 var COLORS = {
   'Pending Schedule':'var(--amber)', 'Scheduled':'var(--navy)', 'On The Way':'var(--blue)', 'Arrived':'var(--violet)',
@@ -377,7 +377,9 @@ function setHeader(title, sub) { $('hdr').textContent = title; $('sub').textCont
 
 // ---------- auth ----------
 var COMPANY = $('hdr').textContent;
-function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, reports:S.reports, toSchedule:S.toSchedule || 0, at:Date.now() })); }
+function saveHome() { store(HOME, JSON.stringify({ name:S.name, config:S.config, jobs:S.jobs, reports:S.reports, toSchedule:S.toSchedule || 0, role:S.role || '', at:Date.now() })); }
+// Admins start on the Reports page, everyone else on their job list
+function homeView() { if (S.reports && S.role === 'Admin') openReport(); else showList(true); }
 function toSchBar(n) { return n > 0 ? '<div class="tosch rise" onclick="openToSchedule()">⚠ <b>' + n + '</b> job' + (n > 1 ? 's' : '') + ' waiting to be scheduled<span class="go">View</span></div>' : ''; }
 function openToSchedule() { S.repPeriod = 'pending'; S.rep = null; openReport(); }
 function readHome() { try { var c = JSON.parse(load(HOME) || 'null'); return c && c.jobs ? c : null; } catch (e) { return null; } }
@@ -388,8 +390,8 @@ function start() {
   if (!t) { show('vLogin'); return; }
   S.token = t;
   var c = readHome();
-  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; S.reports = !!c.reports; S.toSchedule = c.toSchedule || 0; showList(true); }   // instant: last known list
-  else { setHeader('Loading…', COMPANY); show('vList'); loading(true); }
+  if (c) { S.name = c.name; S.config = c.config; S.jobs = c.jobs; S.reports = !!c.reports; S.toSchedule = c.toSchedule || 0; S.role = c.role || ''; homeView(); }   // instant: last known screen
+  else { S.firstLoad = true; setHeader('Loading…', COMPANY); show('vList'); loading(true); }
   loadHome();
 }
 
@@ -397,7 +399,8 @@ function start() {
 function loadHome() {
   busy(true);
   return run('apiHome', S.token).then(function (r) {
-    S.name = r.name; S.config = r.config; S.jobs = r.jobs; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; saveHome();
+    S.name = r.name; S.config = r.config; S.jobs = r.jobs; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; S.role = r.role || ''; S.lastRef = Date.now(); saveHome();
+    if (S.firstLoad) { S.firstLoad = false; if (S.reports && S.role === 'Admin') { openReport(); return; } }
     if (!$('vList').classList.contains('hidden')) { setHeader('Hi, ' + S.name, COMPANY); $('reportBtn').classList.toggle('hidden', !S.reports); renderList(true); }
   }).catch(function (e) { if (S.token && !e.offline) toast(e.message, true); })
     .finally(function () { busy(false); loading(false); });
@@ -409,9 +412,9 @@ function login() {
   $('loginBtn').disabled = true;
   $('loginBtn').textContent = 'Checking…';
   run('apiLogin', pin).then(function (r) {
-    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; store(KEY, r.token); saveHome();
+    S.token = r.token; S.name = r.name; S.config = r.config; S.jobs = r.jobs || []; S.reports = !!r.reports; S.toSchedule = r.toSchedule || 0; S.role = r.role || ''; store(KEY, r.token); saveHome();
     $('pin').value = '';
-    showList(true);
+    homeView();
   }).catch(function (e) { toast(e.message, true); })
     .finally(function () { $('loginBtn').disabled = false; $('loginBtn').textContent = 'Log in'; });
 }
@@ -487,7 +490,7 @@ function openReport() {
 function loadReport(period) {
   busy(true);
   return run('apiReport', S.token, period || '').then(function (r) {
-    S.rep = r; S.repPeriod = r.period;
+    S.rep = r; S.repPeriod = r.period; S.lastRef = Date.now();
     if (r.summary && r.summary.toSchedule != null) S.toSchedule = r.summary.toSchedule;
     if (!$('vReport').classList.contains('hidden')) renderReport();
   }).catch(function (e) { toast(e.message, true); if (!S.rep) showList(true); })
@@ -782,6 +785,17 @@ function retry(fn, n) {
     return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return retry(fn, n - 1); });
   });
 }
+
+// ---------- auto refresh: when the app comes back to the screen, and every 5 minutes while open ----------
+function autoRefresh(force) {
+  if (!S.token || S.uploading || document.hidden) return;
+  if (!force && Date.now() - (S.lastRef || 0) < 30000) return;
+  if (!$('vList').classList.contains('hidden')) loadHome();
+  else if (!$('vReport').classList.contains('hidden')) loadReport(S.repPeriod);
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) autoRefresh(); });
+window.addEventListener('pageshow', function (e) { if (e.persisted) autoRefresh(); });
+setInterval(function () { autoRefresh(true); }, 5 * 60 * 1000);
 
 window.addEventListener('beforeunload', function (e) { if (S.uploading) { e.preventDefault(); e.returnValue = ''; } });
 // ---------- offline outbox (status updates made without internet) ----------
