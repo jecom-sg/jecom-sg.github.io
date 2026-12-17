@@ -322,8 +322,12 @@ var S = { token:null, name:'', config:null, jobs:[], job:null, uploading:0, deta
 var KEY = 'installer_token_v1', HOME = 'installer_home_v1';
 var COLORS = {
   'Pending Schedule':'var(--amber)', 'Scheduled':'var(--navy)', 'On The Way':'var(--blue)', 'Arrived':'var(--violet)',
-  'To Be Continued':'var(--orange)', 'Unable to Complete':'var(--red)', 'Completed':'var(--green)', 'Cancelled':'var(--gray)', 'Superseded':'var(--gray)'
+  'To Be Continued':'var(--orange)', 'Unable to Complete':'var(--red)', 'Completed':'var(--green)', 'Cancelled':'var(--gray)', 'Superseded':'var(--gray)',
+  'Ready for Collection':'var(--accent)', 'Preparing':'var(--amber)', 'Collected':'var(--green)'
 };
+function isOrd(j) { return !!j && j.type === 'Customer Order'; }
+function stLabel(j) { return isOrd(j) ? ({ 'Completed':'Collected', 'Pending Schedule':'Preparing' }[j.status] || j.status) : j.status; }
+function chipJ(j) { return chip(stLabel(j)); }
 
 function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -437,7 +441,7 @@ function showList(noFetch) {
 }
 
 var GROUPS = [['overdue', 'Overdue', 'var(--red)'], ['today', 'Today', 'var(--accent)'], ['upcoming', 'Upcoming', 'var(--navy)'],
-              ['nodate', 'Date not set', 'var(--gray)'], ['done', 'Completed · 7 days', 'var(--green)']];
+              ['nodate', 'Date not set', 'var(--gray)'], ['orders', 'Customer orders · self-collect', 'var(--violet)'], ['done', 'Completed · 7 days', 'var(--green)']];
 
 function renderList(quiet) {
   $('list').classList.toggle('quiet', !!quiet);
@@ -462,10 +466,10 @@ function renderList(quiet) {
     if (!list.length) return;
     h += '<h2 class="sec">' + g[1] + ' <span class="n">' + list.length + '</span></h2>';
     list.forEach(function (j) {
-      h += '<div class="card job rise" style="--sc:' + sc(j.status) + ';--d:' + Math.min(k++ * 60, 600) + 'ms" onclick="openJob(\'' + esc(j.id) + '\')">' +
-        '<div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.type) + '</span>' + chip(j.status) + '</div>' +
+      h += '<div class="card job rise" style="--sc:' + sc(stLabel(j)) + ';--d:' + Math.min(k++ * 60, 600) + 'ms" onclick="openJob(\'' + esc(j.id) + '\')">' +
+        '<div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.type) + '</span>' + chipJ(j) + '</div>' +
         '<div class="title">' + esc(j.customer) + '</div>' +
-        '<div class="meta">' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '') + '</div>' +
+        '<div class="meta">' + (isOrd(j) ? '📦 Self-collect at office' + (j.quoteNo ? ' · ' + esc(j.quoteNo) : '') : esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '')) + '</div>' +
         (j.address ? '<div class="small muted" style="margin-top:6px">📍 ' + esc(String(j.address).split('\n')[0]) + '</div>' : '') +
         (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') +
         '</div>';
@@ -508,7 +512,8 @@ function renderReport() {
     '<div><b style="color:#1E8E3E">' + m.paid + '</b><span>Paid</span></div><div><b style="color:var(--red)">' + m.outstanding + '</b><span>Outstanding</span></div></div>';
   if (m.invoiced) h += '<div class="small muted" style="margin:-4px 2px 10px">Invoiced: <b>' + money(m.invoiced) + '</b></div>';
   if (r.period !== 'pending') h += toSchBar(m.toSchedule || 0);
-  if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>'; return; }
+  var oh = ordersHtml(r);
+  if (!r.rows.length) { $('report').innerHTML = h + '<div class="empty">No jobs for this selection.</div>' + oh; return; }
   var pay = function (x) { return '<span class="pay' + (x.paid ? ' paid' : '') + '">' + esc(x.terms || (x.paid ? 'Paid' : '—')) + (x.paid ? ' ✓' : '') + '</span>'; };
   var done = function (x) { return x.completed ? (x.doSigned ? '✓ Completed · DO signed' : '✓ Completed · no DO') : x.status; };
   var dcls = function (x) { return x.completed ? (x.doSigned ? 'dok' : '') : (x.status === 'Pending Schedule' ? 'dpend' : (x.status === 'Scheduled' ? 'dsch' : '')); };
@@ -535,7 +540,25 @@ function renderReport() {
         '<td>' + esc(x.date) + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.day) + '</td><td>' + esc(x.invoice) + '</td><td style="text-align:right">' + (x.amount != null ? money(x.amount) : '') + '</td><td>' + esc(x.saleType || '') + '</td><td>' + esc(x.installers) + '</td>' +
         '<td class="' + dcls(x) + '">' + esc(done(x)) + '</td><td class="' + (x.paid ? 'pd' : '') + '">' + esc(x.terms || '') + (x.paid ? ' ✓ Paid' : '') + '</td></tr>';
     }).join('') + '</tbody></table>';
-  $('report').innerHTML = h;
+  $('report').innerHTML = h + oh;
+}
+
+// customer orders (self-collect): own section, never counted as installation jobs
+function ordersHtml(r) {
+  var o = r.orders || [], s = r.orderSummary || {};
+  if (!o.length) return '';
+  var h = '<h2 class="sec" style="margin-top:22px">Customer orders · self-collect <span class="n">' + o.length + '</span></h2>' +
+    '<div class="rsum"><div><b>' + (s.preparing || 0) + '</b><span>Preparing</span></div><div><b style="color:var(--accent)">' + (s.ready || 0) + '</b><span>Ready</span></div>' +
+    '<div><b style="color:#1E8E3E">' + (s.collected || 0) + '</b><span>Collected</span></div></div>';
+  return h + '<div class="rcards" style="display:block">' + o.map(function (x) {
+    return '<div class="card rcard"><div class="top"><span>' + esc(x.id) + (x.quoteNo ? ' · ' + esc(x.quoteNo) : '') + '</span>' + chip(x.status) + '</div>' +
+      '<div class="cust">' + esc(x.customer) + '</div><div class="kv">' +
+      (x.desc ? '<span>Items</span><span style="white-space:pre-line">' + esc(x.desc) + '</span>' : '') +
+      '<span>Contact</span><span>' + esc(x.contact || '—') + (x.phone ? ' · ' + esc(x.phone) : '') + '</span>' +
+      '<span>Invoice</span><span>' + esc(x.invoice || '—') + (x.amount != null ? ' · ' + money(x.amount) : '') + (x.paid ? ' ✓ Paid' : '') + '</span>' +
+      (x.collectedOn ? '<span>Collected</span><span>' + esc(x.collectedOn) + (x.by ? ' · ' + esc(x.by) : '') + '</span>' : '') +
+      '</div></div>';
+  }).join('') + '</div>';
 }
 
 // ---------- detail ----------
@@ -557,7 +580,13 @@ function openJob(id, keepScroll) {
     .finally(function () { busy(false); loading(false); });
 }
 
-function stepper(st) {
+function stepper(st, ord) {
+  if (ord) {
+    var oi = { 'Pending Schedule':1, 'Ready for Collection':2, 'Completed':3 }[st] || 1;
+    return '<div class="steps">' + ['Preparing', 'Ready', 'Collected'].map(function (s, i) {
+      return '<div class="step' + (i < oi ? ' on' : '') + '" style="--c:var(--green);--d:' + (i * 120 + 150) + 'ms"><div class="b"></div><div class="l">' + s + '</div></div>';
+    }).join('') + '</div>';
+  }
   var steps = ['Scheduled', 'On the way', 'Arrived', 'Completed'];
   var idx = { 'Pending Schedule':0, 'Scheduled':1, 'On The Way':2, 'Arrived':3, 'To Be Continued':3, 'Unable to Complete':3, 'Completed':4 }[st] || 0;
   var warn = st === 'To Be Continued' ? 'var(--orange)' : (st === 'Unable to Complete' ? 'var(--red)' : '');
@@ -577,11 +606,12 @@ function renderJob(quiet) {
   var kv = function (k, v) { return v ? '<div class="kv"><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>' : ''; };
   var d = 0, nd = function () { d += 70; return 'style="--d:' + d + 'ms"'; };
   var h = '';
-  h += '<div class="card rise" ' + nd() + '><div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.quoteNo || '') + '</span>' + chip(j.status) + '</div>' +
+  var ord = isOrd(j);
+  h += '<div class="card rise" ' + nd() + '><div class="row between"><span class="muted small">' + esc(j.id) + ' · ' + esc(j.quoteNo || '') + '</span>' + chipJ(j) + '</div>' +
     '<div class="title" style="font-size:20px">' + esc(j.customer) + '</div>' +
     '<div class="muted">' + esc(j.type) + (j.projectRef ? ' · ' + esc(j.projectRef) : '') + '</div>' +
-    '<div style="margin-top:10px;font-weight:700;color:var(--ink)">📅 ' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '') + '</div>' +
-    (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') + stepper(j.status) + '</div>';
+    '<div style="margin-top:10px;font-weight:700;color:var(--ink)">' + (ord ? '📦 Self-collect at office' : '📅 ' + esc(j.dateLabel) + (j.slot ? ' · ' + esc(j.slot) : '')) + '</div>' +
+    (j.tag ? '<span class="tag">' + esc(j.tag) + '</span>' : '') + stepper(j.status, ord) + '</div>';
 
   if (j.notes) {
     h += '<div class="card remark office rise" ' + nd() + '><div class="rk">📝 Remarks from office / sales</div>' +
@@ -594,7 +624,12 @@ function renderJob(quiet) {
       (phoneDigits ? '<a class="link" target="_top" href="tel:' + esc(phoneDigits) + '">📞 Call ' + esc(j.phone) + '</a>' : '') + '</div>' : '') +
     kv('Work / items', j.items) + kv('Locations', j.locations) + kv('Team', j.installers) + '</div>';
 
-  if (!closed) {
+  if (!closed && ord) {
+    h += '<h2 class="sec">Update order</h2><div class="card rise" ' + nd() + '>' +
+      (j.status !== 'Ready for Collection' ? '<div class="stack"><button class="btn b-blue" onclick="setStatus(\'Ready for Collection\')">📦 Ready for collection</button></div>' : '') +
+      '<div class="stack"><button class="btn b-green" onclick="setStatus(\'Completed\')">✓ Collected by customer</button></div>' +
+      '<p class="muted small" style="margin:12px 2px 0">Tap <b style="color:var(--ink)">Collected</b> when the customer has taken the goods. A signed DO photo is optional.</p></div>';
+  } else if (!closed) {
     h += '<h2 class="sec">Update status</h2><div class="card rise" ' + nd() + '>' +
       '<div class="grid2"><button class="btn b-blue" onclick="setStatus(\'On The Way\')">🚐 On The Way</button>' +
       '<button class="btn b-violet" onclick="setStatus(\'Arrived\')">📍 Arrived</button></div>' +
@@ -620,14 +655,14 @@ function renderJob(quiet) {
       '</div>';
   }
 
-  if (['Arrived', 'To Be Continued', 'Unable to Complete', 'Completed'].indexOf(j.status) !== -1) {
+  if (!ord && ['Arrived', 'To Be Continued', 'Unable to Complete', 'Completed'].indexOf(j.status) !== -1) {
     h += '<h2 class="sec">Customer service report</h2><div class="card rise" ' + nd() + '>' +
       '<p class="muted small" style="margin:0 0 10px">Emails a PDF report with the job details, your remarks and photos to the customer.</p>' +
       '<input id="repEmail" class="email" type="email" inputmode="email" placeholder="Customer email" value="' + esc(j.customerEmail || '') + '">' +
       '<button class="btn b-blue" id="repBtn" style="margin-top:10px" onclick="sendReport()">📄 Email service report to customer</button></div>';
   }
 
-  var cats = [['Before', '📷 Before installation'], ['After', '📷 After installation'], ['Signed DO', '✍️ Signed delivery order']];
+  var cats = ord ? [['Signed DO', '✍️ Signed delivery order (optional)']] : [['Before', '📷 Before installation'], ['After', '📷 After installation'], ['Signed DO', '✍️ Signed delivery order']];
   h += '<h2 class="sec">Photos & videos</h2>' +
     '<div class="upsum rise" ' + nd() + '>' + cats.map(function (cat) {
       return '<div><b>' + (c[cat[0]] || 0) + '</b><span>' + (cat[0] === 'Signed DO' ? 'DO' : cat[0]) + '</span></div>';
@@ -659,7 +694,8 @@ function renderJob(quiet) {
 function setStatus(st) {
   var j = S.job;
   if (S.uploading) { toast('Please wait until uploads finish.', true); return; }
-  if (st === 'Completed' && S.config && S.config.afterRequired && !((j.counts || {})['After'])) {
+  var ord = isOrd(j);
+  if (st === 'Completed' && !ord && S.config && S.config.afterRequired && !((j.counts || {})['After'])) {
     toast('Please upload at least one After photo first.', true); return;
   }
   var needReason = (st === 'To Be Continued' || st === 'Unable to Complete');
@@ -668,13 +704,16 @@ function setStatus(st) {
     'Arrived': 'Confirm you have arrived at site.',
     'Completed': 'Add any notes about the work done (optional). The office and customer will be notified.',
     'To Be Continued': 'What is left to do, and why? (required)',
-    'Unable to Complete': 'Why could the job not be completed? (required)'
+    'Unable to Complete': 'Why could the job not be completed? (required)',
+    'Ready for Collection': 'The goods are packed and ready. The customer can collect them.'
   }[st];
-  openModal(st, text, needReason ? 'Reason…' : (st === 'Completed' ? 'Work notes (optional)…' : 'Note (optional)…'), function (note) {
+  if (ord && st === 'Completed') text = 'Confirm the customer has collected the goods. Add a note (optional).';
+  var title = ord && st === 'Completed' ? 'Collected' : st;
+  openModal(title, text, needReason ? 'Reason…' : (st === 'Completed' ? 'Work notes (optional)…' : 'Note (optional)…'), function (note) {
     if (needReason && !note.trim()) { toast('Please enter a reason.', true); return false; }
     loading(true);
     sendStatus(j, st, note).then(function (updated) {
-      S.job = updated; S.details[updated.id] = updated; renderJob(true); toast(updated.pendingSync ? 'No internet. Saved on phone, will send automatically.' : st + ' ✓');
+      S.job = updated; S.details[updated.id] = updated; renderJob(true); toast(updated.pendingSync ? 'No internet. Saved on phone, will send automatically.' : title + ' ✓');
       S.jobs.forEach(function (x) { if (x.id === updated.id) { x.status = updated.status; x.counts = updated.counts; } }); saveHome();
       if (st === 'Completed' || st === 'To Be Continued' || st === 'Unable to Complete') {
         run('apiProcessQueue', S.token).catch(function () {}); // reports & emails in the background
